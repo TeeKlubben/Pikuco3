@@ -1,0 +1,33 @@
+/* ===== Миры (world.js) ===== */
+.big-kinds{grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px;max-width:900px;margin:0 auto 24px}
+.big-kinds .kind-card{padding:56px 28px;border-radius:28px;border-width:4px}
+.big-kinds .kind-card .kind-ico{font-size:96px;margin-bottom:14px}
+.big-kinds .kind-card h3{font-size:34px;margin-bottom:10px}
+.big-kinds .kind-card p{font-size:17px}
+
+.world-badge{position:absolute;top:10px;left:10px;background:var(--yellow);color:var(--red);font-weight:800;font-size:12px;padding:3px 10px;border-radius:12px}
+.world-card .test-icon img{object-fit:cover}
+#worldsSection{padding-top:0}
+
+#worldsPage,#worldEditPage,#worldViewPage{padding:40px 24px;max-width:960px;margin:0 auto}
+.w-status{display:inline-block;padding:3px 12px;border-radius:12px;font-weight:800;font-size:13px;margin-left:8px;vertical-align:middle}
+.w-status.draft{background:#eee;color:#666}
+.w-status.pub{background:#d8f6df;color:#157a34}
+.w-box{background:var(--white);color:var(--text);border-radius:18px;padding:22px;margin-bottom:18px}
+.w-box h3{color:var(--red);margin-bottom:12px}
+.w-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.w-btns .btn{flex:1;min-width:150px}
+.w-msg{margin-top:10px;font-weight:700;min-height:20px}
+.w-msg.err{color:#b4232f}
+.w-msg.ok{color:#157a34}
+.w-size-row{display:flex;gap:10px;flex-wrap:wrap}
+.w-size{flex:1;min-width:150px;border:2px solid #e2e2e2;border-radius:12px;padding:12px;cursor:pointer;text-align:center;background:#fff}
+.w-size b{display:block;color:var(--red)}
+.w-size small{color:var(--muted)}
+.w-size.sel{border-color:var(--red);background:#fff3f4}
+.w-size.locked{opacity:.5;cursor:default}
+.w-view-head{display:flex;gap:18px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.w-view-head img.w-cover{width:120px;height:120px;border-radius:18px;object-fit:cover;background:#eee;flex-shrink:0}
+.w-view-head h1{color:var(--white);font-size:30px;margin-bottom:6px}
+.w-view-head p{color:rgba(255,255,255,.9)}
+.w-map-stub{background:var(--white);color:var(--muted);border-radius:18px;padding:60px 20px;text-align:center;font-size:17px}
