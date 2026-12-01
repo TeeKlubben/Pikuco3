@@ -37,7 +37,7 @@
         '</div>' +
         '<div class="w-box"><h3>Размер карты</h3><div class="w-size-row" id="weSizes"></div>' +
           '<div class="hint-small" id="weSizeHint" style="margin-top:8px"></div></div>' +
-        '<div class="w-box w-mapbox"><h3>Карта</h3><div id="weToolbar" class="wm-toolbar"></div><div id="weMap"></div><div class="w-mapstatus" id="weMapStatus"></div>' +
+        '<div class="w-box w-mapbox"><h3>Карта</h3><div id="weToolbar" class="wm-toolbar"></div><div class="wm-layout"><div id="weMap" class="wm-main"></div><aside id="weInfo" class="wm-info" hidden></aside></div><div class="w-mapstatus" id="weMapStatus"></div>' +
           '<div class="hint-small">Колесо мыши — масштаб. Пробел + перетаскивание (или средняя кнопка / инструмент «Двигать») — перемещение. Ctrl+Z — назад, Ctrl+X — вперёд.</div></div>' +
         '<div class="w-btns" id="weBtns"></div>' +
         '<div class="w-msg" id="weMsg"></div>' +
@@ -48,7 +48,11 @@
           '<p style="margin-top:8px"><span class="world-badge" style="position:static">Мир</span> <span id="wvAuthor" style="cursor:pointer"></span></p>' +
           '<div class="w-btns" style="margin-top:12px"><button class="btn btn-create" id="wvEdit" style="display:none;flex:none">✏️ Редактировать</button></div>' +
         '</div></div>' +
-        '<div id="wvMap"></div><div class="w-mapstatus" id="wvStatus"></div>' +
+        '<div class="wm-row" id="wvBar">' +
+          '<button type="button" class="wm-tool wm-vm on" data-m="countries"><span>🗺</span><small>Страны</small></button>' +
+          '<button type="button" class="wm-tool wm-vm" data-m="regions"><span>🧩</span><small>Регионы</small></button>' +
+          '<span class="wm-sep"></span><button type="button" class="btn btn-secondary wm-btn" id="wvPng">⬇ PNG</button></div>' +
+        '<div class="wm-layout"><div id="wvMap" class="wm-main"></div><aside id="wvInfo" class="wm-info" hidden></aside></div><div class="w-mapstatus" id="wvStatus"></div>' +
       '</div>';
     const footer = document.querySelector('footer');
     while(holder.firstChild) footer.parentNode.insertBefore(holder.firstChild, footer);
@@ -119,7 +123,7 @@
       d.innerHTML = '<b>' + s.name + '</b><small>' + s.hint + '</small>';
       d.onclick = () => {
         if(W.saved || W.size === s.key) return;
-        if(W.map && W.mapDirty && !confirm('Смена размера очистит нарисованное. Продолжить?')) return;
+        if(W.map && (W.mapDirty || W.metaDirty) && !confirm('Смена размера очистит нарисованное. Продолжить?')) return;
         W.size = s.key; W.w = s.w; W.h = s.h; renderSizes(); mountMap();
       };
       box.appendChild(d);
@@ -160,14 +164,14 @@
     if(W && W.map){ W.map.destroy(); }
     lastEditorHash = location.hash;
     if(!id){
-      W = { id: null, title: '', description: '', preview: '', published: false, size: 'm', w: 2000, h: 1200, saved: false, map: null, mapDirty: false, mapPath: null, meta: null, updated_at: null };
+      W = { id: null, title: '', description: '', preview: '', published: false, size: 'm', w: 2000, h: 1200, saved: false, map: null, mapDirty: false, metaDirty: false, mapPath: null, meta: null, updated_at: null };
     } else {
       const { data, error } = await sb.from('worlds').select('*').eq('id', id).single();
       if(error || !data){ alert('Мир не найден или нет доступа'); wEditKey = null; location.hash = '#/create/world'; return; }
       const sz = SIZES.find(s => s.w === data.width && s.h === data.height);
       W = { id: data.id, title: data.title, description: data.description || '', preview: data.preview || '',
             published: !!data.published, size: sz ? sz.key : 'm', w: data.width, h: data.height, saved: true, author_id: data.author_id,
-            map: null, mapDirty: false, mapPath: data.map_path || null, meta: (data.data && data.data.countries) ? data.data : null, updated_at: data.updated_at };
+            map: null, mapDirty: false, metaDirty: false, mapPath: data.map_path || null, meta: (data.data && data.data.countries) ? data.data : null, updated_at: data.updated_at };
     }
     $('weTitle').value = W.title;
     $('weDesc').value = W.description;
@@ -185,7 +189,12 @@
     const m = new WorldMap($('weMap'), { w: W.w, h: W.h });
     W.map = m; W.mapDirty = false;
     m.onChange = () => { W.mapDirty = true; refreshToolbar(); };
+    m.onMeta = () => { W.metaDirty = true; };
+    m.onTool = () => refreshToolbar();
+    m.onViewMode = () => { m.panelHide(); refreshToolbar(); };
     m.onStatus = t => { $('weMapStatus').textContent = t; };
+    $('weInfo').hidden = true;
+    WorldPanel.attach(m, $('weInfo'), true);
     buildToolbar(m);
     $('weMapStatus').textContent = '';
     if(W.mapPath){
@@ -197,6 +206,7 @@
         if(W.map !== m) return;
         await m.loadBytes(buf);
         m.setMeta(W.meta);
+        W.metaDirty = false;
         $('weMapStatus').textContent = '';
       } catch(e){
         if(W.map === m) $('weMapStatus').textContent = 'Не удалось загрузить карту: ' + e.message;
@@ -208,12 +218,13 @@
   // ---------- панель инструментов ----------
   const TOOLS = [
     ['pan', '✋', 'Двигать', 'Перемещение карты'],
+    ['info', 'ℹ️', 'Инфо', 'Нажмите на страну или регион, чтобы открыть и заполнить инфоблок'],
     ['land', '🟫', 'Суша', 'Нарисовать сушу'],
     ['water', '🌊', 'Вода', 'Нарисовать воду (по залитым странам воду рисовать нельзя)'],
     ['border1', '🔲', 'Граница страны', 'Толстая граница между странами; рисуется только по суше'],
     ['border2', '〰️', 'Граница региона', 'Тонкая граница внутри страны'],
     ['eraseBorder', '🧽', 'Ластик границ', 'Стереть границы'],
-    ['bucket', '🪣', 'Ведро', 'Залить страну цветом (границы должны быть замкнуты)']
+    ['bucket', '🪣', 'Ведро', 'В режиме «Страны» заливает страну, в режиме «Регионы» — регион. Границы должны быть замкнуты']
   ];
   const SWATCHES = ['#e63946', '#f4a261', '#e9c46a', '#2a9d8f', '#8ab17d', '#457b9d', '#9b5de5', '#f15bb5', '#b5838d', '#6d6875', '#8d99ae', '#ffffff'];
   let tb = {};
@@ -226,16 +237,21 @@
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'wm-tool'; b.title = t[3]; b.dataset.tool = t[0];
       b.innerHTML = '<span>' + t[1] + '</span><small>' + t[2] + '</small>';
-      b.onclick = () => { m.tool = t[0]; m.octx.clearRect(0, 0, m.w, m.h); refreshToolbar(); };
+      b.onclick = () => {
+        m.tool = t[0]; m.octx.clearRect(0, 0, m.w, m.h); m.pick = null;
+        if(t[0] === 'border2') m.setViewMode('regions');
+        refreshToolbar();
+      };
       row1.appendChild(b); tb.tools[t[0]] = b;
     });
     box.appendChild(row1);
     const row2 = document.createElement('div'); row2.className = 'wm-row';
     row2.innerHTML =
+      '<div class="wm-ctl">Вид <button type="button" class="wm-vbtn" id="wmVC">Страны</button><button type="button" class="wm-vbtn" id="wmVR">Регионы</button></div>' +
       '<label class="wm-ctl">Форма <select id="wmShape"><option value="free">Свободно</option><option value="line">Линия</option>' +
         '<option value="rect">Прямоугольник</option><option value="ellipse">Эллипс</option></select></label>' +
       '<label class="wm-ctl" id="wmSizeBox">Размер кисти <input type="range" id="wmSize" min="1" max="80" value="8"><b id="wmSizeVal">8</b></label>' +
-      '<div class="wm-ctl" id="wmColorBox">Цвет страны <input type="color" id="wmColor" value="#e63946"><span class="wm-sw" id="wmSw"></span></div>' +
+      '<div class="wm-ctl" id="wmColorBox"><span id="wmColorLbl">Цвет страны</span> <input type="color" id="wmColor" value="#e63946"><span class="wm-sw" id="wmSw"></span></div>' +
       '<span class="wm-sep"></span>' +
       '<button type="button" class="btn btn-secondary wm-btn" id="wmUndo" title="Назад (Ctrl+Z)">↶</button>' +
       '<button type="button" class="btn btn-secondary wm-btn" id="wmRedo" title="Вперёд (Ctrl+X)">↷</button>' +
@@ -251,6 +267,8 @@
       d.onclick = () => { $('wmColor').value = c; m.color = c; };
       sw.appendChild(d);
     });
+    $('wmVC').onclick = () => m.setViewMode('countries');
+    $('wmVR').onclick = () => m.setViewMode('regions');
     $('wmShape').onchange = () => { m.shape = $('wmShape').value; };
     $('wmSize').oninput = () => { m.size = +$('wmSize').value; $('wmSizeVal').textContent = m.size; };
     $('wmColor').oninput = () => { m.color = $('wmColor').value; };
@@ -278,8 +296,12 @@
     const brush = m.tool === 'land' || m.tool === 'water' || m.tool === 'eraseBorder';
     $('wmSizeBox').style.opacity = brush ? 1 : .4;
     $('wmColorBox').style.opacity = m.tool === 'bucket' ? 1 : .4;
-    $('wmShape').disabled = m.tool === 'pan' || m.tool === 'bucket';
+    $('wmShape').disabled = m.tool === 'pan' || m.tool === 'bucket' || m.tool === 'info';
+    $('wmVC').classList.toggle('on', m.viewMode === 'countries');
+    $('wmVR').classList.toggle('on', m.viewMode === 'regions');
+    $('wmColorLbl').textContent = m.viewMode === 'regions' ? 'Цвет региона' : 'Цвет страны';
     m.view.classList.toggle('wm-handtool', m.tool === 'pan');
+    m.view.classList.toggle('wm-infotool', m.tool === 'info');
   }
 
   async function saveWorld(publish){
@@ -303,13 +325,17 @@
       }
       // 2. файл карты
       const row = { title, description: desc, preview, published: publish ? true : W.published, updated_at: now() };
-      if(W.map && (W.mapDirty || !W.mapPath)){
+      const needMap = !!(W.map && (W.mapDirty || !W.mapPath));
+      if(needMap){
         const blob = await W.map.serialize();
         newPath = W.id + '/' + Date.now() + '.bin';
         const up = await sb.storage.from('worlds').upload(newPath, blob, { contentType: 'application/octet-stream' });
         if(up.error){ newPath = null; throw new Error('карта не загрузилась: ' + up.error.message + ' — выполните stage5.sql в Supabase'); }
+        row.map_path = newPath;
+      }
+      if(W.map && (needMap || W.metaDirty)){
         const meta = W.map.getMeta();
-        row.map_path = newPath; row.data = { v: 1, countries: meta.countries, nextId: meta.nextId };
+        row.data = { v: 2, countries: meta.countries, regions: meta.regions, nextId: meta.nextId, nextReg: meta.nextReg };
       }
       // 3. обновление с защитой от чужих правок
       const upd = await sb.from('worlds').update(row).eq('id', W.id).eq('updated_at', W.updated_at).select('updated_at');
@@ -322,6 +348,7 @@
       W.updated_at = upd.data[0].updated_at;
       const old = W.mapPath;
       if(newPath){ W.mapPath = newPath; W.mapDirty = false; if(W.map) W.map.dirty = false; if(old) sb.storage.from('worlds').remove([old]); }
+      W.metaDirty = false;
       W.title = title; W.description = desc; W.preview = preview; W.published = row.published;
       renderSizes(); renderButtons();
       setMsg(publish ? 'Опубликовано! Мир виден на главной.' : 'Сохранено.', 'ok');
@@ -366,6 +393,16 @@
     if(!w.width || !w.height) return;
     const m = new WorldMap($('wvMap'), { w: w.width, h: w.height, readonly: true });
     viewMap = m;
+    $('wvInfo').hidden = true;
+    WorldPanel.attach(m, $('wvInfo'), false);
+    m.onViewMode = () => { m.panelHide(); document.querySelectorAll('.wm-vm').forEach(b => b.classList.toggle('on', b.dataset.m === m.viewMode)); };
+    m.onStatus = t => { st.textContent = t; };
+    document.querySelectorAll('.wm-vm').forEach(b => { b.classList.toggle('on', b.dataset.m === 'countries'); b.onclick = () => m.setViewMode(b.dataset.m); });
+    $('wvPng').onclick = async () => {
+      const blob = await m.toPNG(); const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = (w.title || 'мир').replace(/[\\/:*?"<>|]+/g, '_') + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
     if(!w.map_path){ st.textContent = 'Автор ещё не нарисовал карту.'; return; }
     st.textContent = 'Загружаю карту...';
     try{
@@ -412,13 +449,13 @@
 
   // ---------- маршруты ----------
   window.addEventListener('beforeunload', e => {
-    if(W && W.map && W.mapDirty){ e.preventDefault(); e.returnValue = ''; }
+    if(W && W.map && (W.mapDirty || W.metaDirty)){ e.preventDefault(); e.returnValue = ''; }
   });
   window.worldDebug = () => W;
   window.worldRoute = function(h){
     const inEditor = h === '#/world/new' || h.startsWith('#/world/edit/');
     if(!inEditor && W){
-      if(W.map && W.mapDirty && !confirm('Есть несохранённые изменения. Уйти без сохранения?')){
+      if(W.map && (W.mapDirty || W.metaDirty) && !confirm('Есть несохранённые изменения. Уйти без сохранения?')){
         history.replaceState(null, '', lastEditorHash); return true;
       }
       if(W.map) W.map.destroy();
