@@ -41,7 +41,12 @@
       this.ter = new Uint8Array(this.N); this.brd = new Uint8Array(this.N);
       this.cty = new Uint16Array(this.N); this.reg = new Uint16Array(this.N);
       this.countries = {}; this.nextId = 1; this.ccol = {};
-      this.tool = 'land'; this.shape = 'free'; this.size = 8; this.color = '#e63946';
+      this.regions = {}; this.nextReg = 1; this.rcol = {};
+      this.viewMode = 'countries';
+      this.hoverEnt = null; this.selEnt = null; this.hlKey = '';
+      this.anchDirty = { country: true, region: true }; this.anch = { country: {}, region: {} };
+      this.onMeta = null; this.onHover = null;
+      this.tool = opts.readonly ? 'info' : 'land'; this.shape = 'free'; this.size = 8; this.color = '#e63946';
       this.touch = new Uint32Array(this.N); this.strokeId = 0;
       this.undoStack = []; this.redoStack = []; this.stackCells = 0;
       this.dirty = false; this.onChange = null; this.onStatus = null; this.onZoom = null; this.onCellClick = null;
@@ -53,9 +58,12 @@
       const stage = this.stage = document.createElement('div'); stage.className = 'wm-stage';
       stage.style.width = this.w + 'px'; stage.style.height = this.h + 'px';
       const cv = this.canvas = document.createElement('canvas'); cv.width = this.w; cv.height = this.h;
+      const hl = this.hlCanvas = document.createElement('canvas'); hl.width = this.w; hl.height = this.h; hl.className = 'wm-overlay';
       const ov = this.overlay = document.createElement('canvas'); ov.width = this.w; ov.height = this.h; ov.className = 'wm-overlay';
-      stage.appendChild(cv); stage.appendChild(ov); view.appendChild(stage); host.appendChild(view);
-      this.ctx = cv.getContext('2d'); this.octx = ov.getContext('2d');
+      const lc = this.lcv = document.createElement('canvas'); lc.className = 'wm-labels';
+      const tip = this.tip = document.createElement('div'); tip.className = 'wm-tip'; tip.style.display = 'none';
+      stage.appendChild(cv); stage.appendChild(hl); stage.appendChild(ov); view.appendChild(stage); view.appendChild(lc); view.appendChild(tip); host.appendChild(view);
+      this.ctx = cv.getContext('2d'); this.octx = ov.getContext('2d'); this.hctx = hl.getContext('2d');
       this.img = this.ctx.createImageData(this.w, this.h);
       this.u32 = new Uint32Array(this.img.data.buffer);
       this.fullRender();
@@ -64,14 +72,16 @@
 
     // ---------- цвета и отрисовка ----------
     rebuildColors(){
-      this.ccol = {};
+      this.ccol = {}; this.rcol = {};
       for(const id in this.countries) this.ccol[id] = rgb32(this.countries[id].color || '#cccccc');
+      for(const id in this.regions) this.rcol[id] = rgb32(this.regions[id].color || '#cccccc');
     }
     colorOf(i){
       if(!this.ter[i]) return C32.water;
       const b = this.brd[i];
       if(b === 1) return C32.b1;
-      if(b === 2) return C32.b2;
+      if(b === 2 && this.viewMode === 'regions') return C32.b2;
+      if(this.viewMode === 'regions'){ const r = this.reg[i]; if(r && this.rcol[r]) return this.rcol[r]; }
       const c = this.cty[i];
       return c ? (this.ccol[c] || C32.land) : C32.land;
     }
@@ -175,6 +185,7 @@
       rec.finish();
       this._pushUndo(rec);
       this.redoStack = []; this.dirty = true;
+      this.anchDirty = { country: true, region: true }; this._scheduleLabels();
       if(this.onChange) this.onChange();
       return true;
     }
@@ -195,9 +206,14 @@
         dr = this._grow(dr, i % w, (i / w) | 0);
       }
       if(rec.meta){
-        const cur = { countries: JSON.parse(JSON.stringify(this.countries)), nextId: this.nextId };
-        this.countries = rec.meta.countries; this.nextId = rec.meta.nextId; rec.meta = cur;
-        this.fullRender();
+        const m = rec.meta, set = m.kind === 'region' ? this.regions : this.countries;
+        if(m.created){
+          if(set[m.id]){ m.ent = set[m.id]; delete set[m.id]; } else { set[m.id] = m.ent; m.ent = null; }
+        } else if(set[m.id]){
+          const c = set[m.id].color; set[m.id].color = m.color; m.color = c;
+        }
+        this.anchDirty = { country: true, region: true };
+        this.fullRender(); this._metaTouched();
       } else if(dr){
         for(let k = 0; k < rec.n; k++){ const i = rec.idx[k]; this.u32[i] = this.colorOf(i); }
         this.flush(dr);
@@ -206,55 +222,60 @@
     undo(){
       const rec = this.undoStack.pop(); if(!rec) return false;
       this.stackCells -= rec.n; this._swap(rec); this.redoStack.push(rec);
-      this.dirty = true; if(this.onChange) this.onChange(); return true;
+      this.dirty = true; this.anchDirty = { country: true, region: true }; this._scheduleLabels();
+      if(this.onChange) this.onChange(); return true;
     }
     redo(){
       const rec = this.redoStack.pop(); if(!rec) return false;
       this._swap(rec); this.undoStack.push(rec); this.stackCells += rec.n;
-      this.dirty = true; if(this.onChange) this.onChange(); return true;
+      this.dirty = true; this.anchDirty = { country: true, region: true }; this._scheduleLabels();
+      if(this.onChange) this.onChange(); return true;
     }
 
     // ---------- ведро ----------
     bucket(x, y){
-      const w = this.w, N = this.N, ter = this.ter, brd = this.brd, cty = this.cty;
+      const w = this.w, N = this.N, ter = this.ter, brd = this.brd;
       if(x < 0 || y < 0 || x >= w || y >= this.h) return;
+      const region = this.viewMode === 'regions';
+      const kind = region ? 'region' : 'country';
+      const arr = region ? this.reg : this.cty;
       const s = y * w + x;
       if(!ter[s]){ this._status('Ведро заливает только сушу. Нажмите на землю.'); return; }
-      if(brd[s] === 1){ this._status('Вы попали на линию границы — нажмите внутрь страны.'); return; }
+      if(region && !this.cty[s]){ this._status('Сначала залейте страну (в режиме «Страны»), потом делите её на регионы.'); return; }
+      if(brd[s] === 1 || (region && brd[s] === 2)){ this._status('Вы попали на линию границы — нажмите внутрь области.'); return; }
+      const limit = region ? 1 : 2;   // страны ограничены толстыми границами, регионы — любыми
+      const wall = j => !ter[j] || (region ? brd[j] >= 1 : brd[j] === 1);
       const seen = new Uint8Array(N), q = new Int32Array(N);
       let head = 0, tail = 0; q[tail++] = s; seen[s] = 1;
       while(head < tail){
         const i = q[head++], cx = i % w;
-        if(cx > 0){ const j = i - 1; if(!seen[j] && ter[j] && brd[j] !== 1){ seen[j] = 1; q[tail++] = j; } }
-        if(cx < w - 1){ const j = i + 1; if(!seen[j] && ter[j] && brd[j] !== 1){ seen[j] = 1; q[tail++] = j; } }
-        if(i >= w){ const j = i - w; if(!seen[j] && ter[j] && brd[j] !== 1){ seen[j] = 1; q[tail++] = j; } }
-        if(i < N - w){ const j = i + w; if(!seen[j] && ter[j] && brd[j] !== 1){ seen[j] = 1; q[tail++] = j; } }
+        if(cx > 0){ const j = i - 1; if(!seen[j] && !wall(j)){ seen[j] = 1; q[tail++] = j; } }
+        if(cx < w - 1){ const j = i + 1; if(!seen[j] && !wall(j)){ seen[j] = 1; q[tail++] = j; } }
+        if(i >= w){ const j = i - w; if(!seen[j] && !wall(j)){ seen[j] = 1; q[tail++] = j; } }
+        if(i < N - w){ const j = i + w; if(!seen[j] && !wall(j)){ seen[j] = 1; q[tail++] = j; } }
       }
-      // какой номер страны получит область
       const counts = {};
-      for(let k = 0; k < tail; k++){ const c = cty[q[k]]; if(c) counts[c] = (counts[c] || 0) + 1; }
-      let id = cty[s];
+      for(let k = 0; k < tail; k++){ const c = arr[q[k]]; if(c) counts[c] = (counts[c] || 0) + 1; }
+      let id = arr[s];
       if(!id){ let best = 0; for(const c in counts) if(counts[c] > best){ best = counts[c]; id = +c; } }
       this._begin();
-      this.rec.meta = { countries: JSON.parse(JSON.stringify(this.countries)), nextId: this.nextId };
-      if(!id){ id = this.nextId++; }
-      const prev = this.countries[id];
-      this.countries[id] = { color: this.color, name: prev ? prev.name : '' };
-      const recolor = !!prev;
+      const set = region ? this.regions : this.countries;
+      let created = false;
+      if(!id){ id = region ? this.nextReg++ : this.nextId++; created = true; }
+      let ent = set[id];
+      let prevColor = null;
+      if(!ent){ created = true; ent = set[id] = this.newEntity(this.color); if(region) ent.country = this.cty[s]; }
+      else { prevColor = ent.color; ent.color = this.color; }
+      this.rec.meta = { kind, id, created, color: prevColor, ent: null };
+      if(created) ent.color = this.color;
       for(let k = 0; k < tail; k++){
         const i = q[k];
-        if(cty[i] !== id){ this._record(i); cty[i] = id; }
+        if(arr[i] !== id){ this._record(i); arr[i] = id; }
       }
-      let r = null;
-      if(recolor){ this.fullRender(); }
-      else {
-        this.rebuildColors();
-        for(let k = 0; k < tail; k++){ const i = q[k]; this.u32[i] = this.colorOf(i); r = this._grow(r, i % w, (i / w) | 0); }
-        this.flush(r);
-      }
-      this.dr = null; this._commit();
+      this.fullRender();
+      this.dr = null; this._commit(); this._metaTouched();
       const pct = Math.round(tail / Math.max(1, this._landCount()) * 100);
-      this._status('Залито ' + tail + ' клеток (' + pct + '% суши).' + (pct > 60 && Object.keys(this.countries).length > 0 && this._hasBorders() ? ' Если это слишком много — граница где-то не замкнута.' : ''));
+      this._status('Залито ' + tail + ' клеток (' + pct + '% суши).' + (!region && pct > 60 && this._hasBorders() ? ' Если это слишком много — граница где-то не замкнута.' : ''));
     }
     _landCount(){ let n = 0; for(let i = 0; i < this.N; i++) n += this.ter[i]; return n; }
     _hasBorders(){ for(let i = 0; i < this.N; i++) if(this.brd[i] === 1) return true; return false; }
@@ -265,6 +286,7 @@
       this.stage.style.transform = 'translate(' + this.tx + 'px,' + this.ty + 'px) scale(' + this.scale + ')';
       this.canvas.style.imageRendering = this.scale >= 2 ? 'pixelated' : 'auto';
       if(this.onZoom) this.onZoom(this.scale);
+      if(this.drawLabels) this.drawLabels();
     }
     fit(){
       const vw = this.view.clientWidth, vh = this.view.clientHeight;
@@ -288,7 +310,7 @@
     // ---------- события ----------
     _bind(){
       const v = this.view;
-      this._ro = new ResizeObserver(() => { if(!this.fitted) this.fit(); });
+      this._ro = new ResizeObserver(() => { if(!this.fitted) this.fit(); else if(this.drawLabels) this.drawLabels(); });
       this._ro.observe(v);
       v.addEventListener('wheel', e => {
         e.preventDefault();
@@ -300,7 +322,7 @@
       v.addEventListener('pointermove', e => this._move(e));
       v.addEventListener('pointerup', e => this._up(e));
       v.addEventListener('pointercancel', e => this._up(e));
-      v.addEventListener('pointerleave', () => { if(!this.drag) this.octx.clearRect(0, 0, this.w, this.h); });
+      v.addEventListener('pointerleave', () => { if(!this.drag) this.octx.clearRect(0, 0, this.w, this.h); if(this.leaveHover) this.leaveHover(); });
       this._kd = e => this._key(e, true); this._ku = e => this._key(e, false);
       document.addEventListener('keydown', this._kd); document.addEventListener('keyup', this._ku);
     }
@@ -320,7 +342,7 @@
     }
     _down(e){
       if(this.drag) return;
-      const pan = e.button === 1 || e.button === 2 || this.spaceDown || this.tool === 'pan' || this.readonly;
+      const pan = e.button === 1 || e.button === 2 || this.spaceDown || this.tool === 'pan' || this.tool === 'info' || this.readonly;
       this.view.setPointerCapture(e.pointerId);
       if(pan){
         this.drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, tx: this.tx, ty: this.ty, moved: false, id: e.pointerId, ev: e };
@@ -343,6 +365,7 @@
         if(Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
         this.tx = d.tx + dx; this.ty = d.ty + dy; this.applyView(); return;
       }
+      if(!d && this.hover) this.hover(e);
       const c = this.clampCell(this.toCell(e));
       if(d && d.kind === 'draw'){
         const r = this._radius(this.tool);
@@ -406,18 +429,64 @@
     }
 
     // ---------- метаданные, файл, PNG ----------
+    newEntity(color){
+      return { color: color || '#cccccc', name: '', cap: '', capPt: null, flag: '', rows: [], lab: { size: 0, curve: 0, angle: 0 } };
+    }
+    _fixEntity(e, color){
+      const d = this.newEntity(color);
+      const o = Object.assign(d, e || {});
+      o.rows = Array.isArray(o.rows) ? o.rows.map(r => ({ l: String(r.l || ''), v: String(r.v || ''), pt: r.pt || null })) : [];
+      o.lab = Object.assign({ size: 0, curve: 0, angle: 0 }, o.lab || {});
+      return o;
+    }
+    _inside(kind, id, p){
+      if(!p || p.x < 0 || p.y < 0 || p.x >= this.w || p.y >= this.h) return false;
+      const i = p.y * this.w + p.x;
+      return (kind === 'region' ? this.reg[i] : this.cty[i]) === +id && !!this.ter[i];
+    }
     getMeta(){
-      const used = {};
-      for(let i = 0; i < this.N; i++){ const c = this.cty[i]; if(c) used[c] = 1; }
-      const countries = {};
-      for(const id in this.countries) if(used[id]) countries[id] = this.countries[id];
-      return { countries, nextId: this.nextId };
+      const uc = {}, ur = {};
+      for(let i = 0; i < this.N; i++){ const c = this.cty[i]; if(c) uc[c] = 1; const r = this.reg[i]; if(r) ur[r] = 1; }
+      const clean = (set, used, kind) => {
+        const out = {};
+        for(const id in set) if(used[id]){
+          const e = JSON.parse(JSON.stringify(set[id]));
+          if(e.capPt && !this._inside(kind, id, e.capPt)) e.capPt = null;
+          e.rows.forEach(r => { if(r.pt && !this._inside(kind, id, r.pt)) r.pt = null; });
+          out[id] = e;
+        }
+        return out;
+      };
+      return { countries: clean(this.countries, uc, 'country'), regions: clean(this.regions, ur, 'region'), nextId: this.nextId, nextReg: this.nextReg };
     }
     setMeta(m){
-      this.countries = (m && m.countries) ? JSON.parse(JSON.stringify(m.countries)) : {};
-      this.nextId = (m && m.nextId) || 1;
+      this.countries = {}; this.regions = {};
+      m = m || {};
+      for(const id in (m.countries || {})) this.countries[id] = this._fixEntity(m.countries[id]);
+      for(const id in (m.regions || {})) this.regions[id] = this._fixEntity(m.regions[id]);
+      this.nextId = m.nextId || 1; this.nextReg = m.nextReg || 1;
       for(const id in this.countries) if(+id >= this.nextId) this.nextId = +id + 1;
-      this.fullRender();
+      for(const id in this.regions) if(+id >= this.nextReg) this.nextReg = +id + 1;
+      this.anchDirty = { country: true, region: true };
+      this.fullRender(); this._scheduleLabels();
+    }
+    setViewMode(mode){
+      if(mode === this.viewMode) return;
+      this.viewMode = mode; this.hoverEnt = null; this.selEnt = null; this.hlKey = '';
+      this.hctx.clearRect(0, 0, this.w, this.h);
+      this.fullRender(); this.drawLabels();
+      if(this.onViewMode) this.onViewMode(mode);
+    }
+    // метаданные (название, цвет, строки) поменялись — перерисовать подписи и сообщить наружу
+    _metaTouched(){
+      this.rebuildColors();
+      this.anchDirty = { country: true, region: true };
+      this._scheduleLabels();
+      if(this.onMeta) this.onMeta();
+    }
+    touchMeta(recolor){
+      if(recolor) this.fullRender();
+      this._metaTouched();
     }
     async serialize(){
       const hdr = new ArrayBuffer(12), dv = new DataView(hdr);
@@ -438,12 +507,20 @@
       this.ter.set(new Uint8Array(ab, 12, N)); this.brd.set(new Uint8Array(ab, 12 + N, N));
       this.cty.set(new Uint16Array(ab.slice(12 + 2 * N, 12 + 4 * N))); this.reg.set(new Uint16Array(ab.slice(12 + 4 * N, 12 + 6 * N)));
       this.undoStack = []; this.redoStack = []; this.stackCells = 0; this.dirty = false;
-      this.fullRender();
+      this.anchDirty = { country: true, region: true };
+      this.fullRender(); this._scheduleLabels();
     }
-    toPNG(){ return new Promise(res => this.canvas.toBlob(res, 'image/png')); }
+    toPNG(){
+      const c = document.createElement('canvas'); c.width = this.w; c.height = this.h;
+      const g = c.getContext('2d'); g.drawImage(this.canvas, 0, 0);
+      if(this.paintLabels) this.paintLabels(g, 1, 0, 0, true);
+      return new Promise(res => c.toBlob(res, 'image/png'));
+    }
     destroy(){
       document.removeEventListener('keydown', this._kd); document.removeEventListener('keyup', this._ku);
       if(this._ro) this._ro.disconnect();
+      clearTimeout(this._lt);
+      if(this.panelDestroy) this.panelDestroy();
       this.host.innerHTML = '';
     }
   }
