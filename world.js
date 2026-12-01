@@ -1,0 +1,279 @@
+/* ===== Миры: каркас (шаг А) =====
+   Файл подключается ДО основного скрипта. Все функции из index.html (sb, gid, showPage,
+   currentUser, escapeHtml, uploadImage, openAuth, goHome ...) вызываются только во время работы,
+   поэтому к этому моменту уже доступны. */
+(function(){
+  const SIZES = [
+    { key: 's', w: 1500, h: 900,  name: 'Небольшая', hint: '1500 × 900' },
+    { key: 'm', w: 2000, h: 1200, name: 'Средняя',   hint: '2000 × 1200' },
+    { key: 'l', w: 3000, h: 1800, name: 'Большая',   hint: '3000 × 1800' }
+  ];
+  let W = null;            // редактируемый мир: { id, title, description, preview, published, size, saved }
+  let wEditKey = null;
+  let pendingPreview = null;
+
+  const $ = id => document.getElementById(id);
+  function ensurePages(){
+    if($('worldsPage')) return;
+    const holder = document.createElement('div');
+    holder.innerHTML =
+      '<div id="createTopPage" class="page" style="padding:40px 24px">' +
+        '<h2 style="color:var(--yellow);margin-bottom:24px;text-align:center">Что создаём?</h2>' +
+        '<div class="kind-grid big-kinds" id="createTopGrid"></div>' +
+      '</div>' +
+      '<div id="worldsPage" class="page">' +
+        '<button class="btn btn-secondary" id="worldsBack" style="margin-bottom:16px">← Назад</button>' +
+        '<h2 style="color:var(--yellow);margin-bottom:20px">Мир: новый или ваши миры</h2>' +
+        '<div class="kind-grid" id="worldsGrid"></div>' +
+      '</div>' +
+      '<div id="worldEditPage" class="page">' +
+        '<h2 class="page-title" id="wePageTitle" style="margin-bottom:20px">Новый мир</h2>' +
+        '<div class="w-box"><h3>Основное</h3>' +
+          '<div class="field"><label>Название мира</label><input id="weTitle" maxlength="60" placeholder="например, Королевства Заречья"></div>' +
+          '<div class="field"><label>Описание (видно на карточке)</label><textarea id="weDesc" rows="2" maxlength="120" placeholder="Коротко о мире"></textarea></div>' +
+          '<div class="field"><label>Картинка для превью</label>' +
+            '<div class="img-row"><input type="file" id="weAva" accept="image/*"><img class="thumb" id="weAvaPrev" style="display:none"></div></div>' +
+        '</div>' +
+        '<div class="w-box"><h3>Размер карты</h3><div class="w-size-row" id="weSizes"></div>' +
+          '<div class="hint-small" id="weSizeHint" style="margin-top:8px"></div></div>' +
+        '<div class="w-box"><h3>Карта</h3><div class="w-map-stub">🗺 Редактор карты появится в следующем обновлении</div></div>' +
+        '<div class="w-btns" id="weBtns"></div>' +
+        '<div class="w-msg" id="weMsg"></div>' +
+      '</div>' +
+      '<div id="worldViewPage" class="page">' +
+        '<div class="w-view-head"><img class="w-cover" id="wvCover"><div>' +
+          '<h1 id="wvTitle"></h1><p id="wvDesc"></p>' +
+          '<p style="margin-top:8px"><span class="world-badge" style="position:static">Мир</span> <span id="wvAuthor" style="cursor:pointer"></span></p>' +
+          '<div class="w-btns" style="margin-top:12px"><button class="btn btn-create" id="wvEdit" style="display:none;flex:none">✏️ Редактировать</button></div>' +
+        '</div></div>' +
+        '<div class="w-map-stub">🗺 Здесь будет интерактивная карта</div>' +
+      '</div>';
+    const footer = document.querySelector('footer');
+    while(holder.firstChild) footer.parentNode.insertBefore(holder.firstChild, footer);
+    $('worldsBack').onclick = () => location.hash = '#/create';
+    $('weAva').onchange = () => {
+      const f = $('weAva').files[0];
+      pendingPreview = f || null;
+      const im = $('weAvaPrev');
+      if(f){ im.src = URL.createObjectURL(f); im.style.display = 'inline-block'; }
+    };
+  }
+
+  // ---------- верхний уровень «Создать» ----------
+  function openCreateTop(){
+    ensurePages();
+    showPage('createTopPage');
+    const g = $('createTopGrid');
+    g.innerHTML = '';
+    [['🧩', 'Тест', 'Квизы, тирлисты и челленджи', '#/create/test'],
+     ['🗺', 'Мир', 'Интерактивная карта для вашего мира', '#/create/world']].forEach(k => {
+      const d = document.createElement('div');
+      d.className = 'kind-card';
+      d.innerHTML = '<div class="kind-ico">' + k[0] + '</div><h3>' + k[1] + '</h3><p>' + k[2] + '</p>';
+      d.onclick = () => location.hash = k[3];
+      g.appendChild(d);
+    });
+  }
+
+  // ---------- мои миры ----------
+  async function openWorldsList(){
+    ensurePages();
+    showPage('worldsPage');
+    const g = $('worldsGrid');
+    g.innerHTML = '';
+    const nw = document.createElement('div');
+    nw.className = 'kind-card';
+    nw.innerHTML = '<div class="kind-ico">➕</div><h3>Новый мир</h3><p>Начать с чистой карты</p>';
+    nw.onclick = () => location.hash = '#/world/new';
+    g.appendChild(nw);
+    const { data, error } = await sb.from('worlds')
+      .select('id, title, description, preview, published, updated_at, author_id')
+      .eq('author_id', currentUser.id)
+      .order('updated_at', { ascending: false });
+    if(error){
+      const p = document.createElement('p');
+      p.style.cssText = 'color:#ffd0d0;grid-column:1/-1';
+      p.textContent = 'Не удалось загрузить миры (запущен ли stage4.sql?): ' + error.message;
+      g.appendChild(p);
+      return;
+    }
+    (data || []).forEach(w => {
+      const d = document.createElement('div');
+      d.className = 'kind-card';
+      d.innerHTML = '<div class="kind-ico">🗺</div><h3>' + escapeHtml(w.title || 'Без названия') + '</h3>' +
+        '<p><span class="w-status ' + (w.published ? 'pub' : 'draft') + '" style="margin:0">' + (w.published ? 'Опубликован' : 'Черновик') + '</span></p>';
+      d.onclick = () => location.hash = '#/world/edit/' + w.id;
+      g.appendChild(d);
+    });
+  }
+
+  // ---------- редактор (каркас) ----------
+  function renderSizes(){
+    const box = $('weSizes');
+    box.innerHTML = '';
+    SIZES.forEach(s => {
+      const d = document.createElement('div');
+      d.className = 'w-size' + (W.size === s.key ? ' sel' : '') + (W.saved ? ' locked' : '');
+      d.innerHTML = '<b>' + s.name + '</b><small>' + s.hint + '</small>';
+      d.onclick = () => { if(W.saved) return; W.size = s.key; renderSizes(); };
+      box.appendChild(d);
+    });
+    $('weSizeHint').textContent = W.saved ? 'Размер выбирается при создании мира и потом не меняется.' : 'Выберите размер до первого сохранения.';
+  }
+  function setMsg(t, cls){ const m = $('weMsg'); m.textContent = t || ''; m.className = 'w-msg ' + (cls || ''); }
+
+  function renderButtons(){
+    const box = $('weBtns');
+    box.innerHTML = '';
+    const add = (txt, cls, fn) => {
+      const b = document.createElement('button');
+      b.className = 'btn ' + cls; b.textContent = txt; b.onclick = fn; box.appendChild(b); return b;
+    };
+    if(W.published){
+      add('🚀 Опубликовать изменения', 'btn-create', () => saveWorld(true));
+      add('Снять с публикации', 'btn-secondary', () => unpublish());
+    } else {
+      add('💾 Сохранить', 'btn-secondary', () => saveWorld(false));
+      add('🚀 Опубликовать', 'btn-create', () => saveWorld(true));
+    }
+    if(W.saved) add('🗑 Удалить мир', 'btn-secondary', deleteWorld);
+    $('wePageTitle').innerHTML = (W.saved ? 'Редактирование мира' : 'Новый мир') +
+      (W.saved ? '<span class="w-status ' + (W.published ? 'pub' : 'draft') + '">' + (W.published ? 'Опубликован' : 'Черновик') + '</span>' : '');
+  }
+
+  async function openWorldEditor(id){
+    ensurePages();
+    if(!currentUser){ openAuth('Сначала войдите, чтобы создавать миры!'); goHome(); return; }
+    const key = id || 'new';
+    if(wEditKey === key && $('worldEditPage').style.display === 'block') return;
+    wEditKey = key;
+    showPage('worldEditPage');
+    pendingPreview = null;
+    $('weAva').value = '';
+    setMsg('');
+    if(!id){
+      W = { id: null, title: '', description: '', preview: '', published: false, size: 'm', saved: false };
+    } else {
+      const { data, error } = await sb.from('worlds').select('*').eq('id', id).single();
+      if(error || !data){ alert('Мир не найден или нет доступа'); wEditKey = null; location.hash = '#/create/world'; return; }
+      const sz = SIZES.find(s => s.w === data.width && s.h === data.height);
+      W = { id: data.id, title: data.title, description: data.description || '', preview: data.preview || '',
+            published: !!data.published, size: sz ? sz.key : 'm', saved: true, author_id: data.author_id };
+    }
+    $('weTitle').value = W.title;
+    $('weDesc').value = W.description;
+    const im = $('weAvaPrev');
+    if(W.preview){ im.src = W.preview; im.style.display = 'inline-block'; } else im.style.display = 'none';
+    renderSizes();
+    renderButtons();
+  }
+
+  async function saveWorld(publish){
+    const title = $('weTitle').value.trim();
+    if(!title){ setMsg('Введите название мира', 'err'); return; }
+    setMsg('Сохраняю...');
+    try{
+      let preview = W.preview;
+      if(pendingPreview){ preview = await uploadImage(pendingPreview); pendingPreview = null; $('weAva').value = ''; }
+      const sz = SIZES.find(s => s.key === W.size);
+      const row = {
+        title, description: $('weDesc').value.trim(), preview,
+        published: publish ? true : W.published,
+        updated_at: new Date().toISOString()
+      };
+      if(!W.saved){ row.author_id = currentUser.id; row.width = sz.w; row.height = sz.h; }
+      let res;
+      if(W.saved) res = await sb.from('worlds').update(row).eq('id', W.id).select('id').single();
+      else res = await sb.from('worlds').insert(row).select('id').single();
+      if(res.error) throw res.error;
+      W.id = res.data.id; W.saved = true; W.title = title; W.description = row.description;
+      W.preview = preview; W.published = row.published;
+      wEditKey = W.id;
+      history.replaceState(null, '', '#/world/edit/' + W.id);
+      renderSizes(); renderButtons();
+      setMsg(publish ? 'Опубликовано! Мир виден на главной.' : 'Сохранено.', 'ok');
+    } catch(e){
+      const m = String(e.message || e);
+      setMsg('Не получилось сохранить: ' + m + (/relation|does not exist|schema cache/i.test(m) ? ' — выполните stage4.sql в Supabase' : ''), 'err');
+    }
+  }
+  async function unpublish(){
+    const { error } = await sb.from('worlds').update({ published: false, updated_at: new Date().toISOString() }).eq('id', W.id);
+    if(error){ setMsg('Ошибка: ' + error.message, 'err'); return; }
+    W.published = false; renderButtons(); setMsg('Мир снят с публикации и стал черновиком.', 'ok');
+  }
+  async function deleteWorld(){
+    if(!confirm('Удалить мир «' + W.title + '» навсегда?')) return;
+    const { error } = await sb.from('worlds').delete().eq('id', W.id);
+    if(error){ setMsg('Ошибка: ' + error.message, 'err'); return; }
+    wEditKey = null; W = null; location.hash = '#/create/world';
+  }
+
+  // ---------- просмотр ----------
+  async function openWorldView(id){
+    ensurePages();
+    showPage('worldViewPage');
+    const r = await sb.from('worlds').select('id, title, description, preview, published, author_id, profiles(id, login)').eq('id', id).single();
+    const w = r.data;
+    if(!w){ goHome(); return; }
+    $('wvCover').src = (w.preview && w.preview.startsWith('http')) ? w.preview : DEFAULT_AVA + encodeURIComponent(w.title);
+    $('wvTitle').textContent = w.title;
+    $('wvDesc').textContent = w.description || '';
+    const an = w.profiles ? w.profiles.login : 'Неизвестный';
+    const a = $('wvAuthor'); a.textContent = 'от ' + an; a.onclick = () => location.hash = '#/user/' + w.author_id;
+    const eb = $('wvEdit');
+    eb.style.display = (currentUser && currentUser.id === w.author_id) ? 'inline-block' : 'none';
+    eb.onclick = () => location.hash = '#/world/edit/' + w.id;
+  }
+
+  // ---------- блок «Миры» на главной ----------
+  window.worldHome = async function(){
+    const sec = document.getElementById('worldsSection');
+    const grid = document.getElementById('worldGrid');
+    if(!sec || !grid) return;
+    const { data, error } = await sb.from('worlds')
+      .select('id, title, description, preview, author_id, profiles(id, login)')
+      .eq('published', true).order('updated_at', { ascending: false });
+    grid.innerHTML = '';
+    if(error || !data || !data.length){
+      sec.style.display = error ? 'none' : 'block';
+      if(!error) grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Пока нет миров. Создайте первый!</p>';
+      return;
+    }
+    sec.style.display = 'block';
+    data.forEach(w => {
+      const card = document.createElement('div');
+      card.className = 'card world-card';
+      const icon = (w.preview && w.preview.startsWith('http')) ? '<img src="' + escapeHtml(w.preview) + '">' : '<span>🗺</span>';
+      const author = w.profiles ? w.profiles.login : 'Неизвестный';
+      card.innerHTML = '<span class="world-badge">Мир</span>' +
+        '<div class="test-icon">' + icon + '</div>' +
+        '<h3>' + escapeHtml(w.title) + '</h3>' +
+        (w.description ? '<div class="desc">' + escapeHtml(w.description) + '</div>' : '') +
+        '<div class="author">от ' + escapeHtml(author) + '</div>';
+      card.onclick = () => location.hash = '#/world/' + w.id;
+      card.querySelector('.author').onclick = e => { e.stopPropagation(); location.hash = '#/user/' + w.author_id; };
+      grid.appendChild(card);
+    });
+  };
+
+  // ---------- маршруты ----------
+  window.worldRoute = function(h){
+    if(!h.startsWith('#/world') && !h.startsWith('#/create')){ wEditKey = null; return false; }
+    if(h === '#/create' || h === '#/create/world' || h.startsWith('#/world')){
+      if(h !== '#/world/new' && !h.startsWith('#/world/edit/')) wEditKey = null;
+    }
+    if(h === '#/create'){
+      if(!currentUser){ openAuth('Сначала войдите, чтобы создавать!'); goHome(); return true; }
+      openCreateTop(); return true;
+    }
+    if(h === '#/create/world'){
+      if(!currentUser){ openAuth('Сначала войдите, чтобы создавать миры!'); goHome(); return true; }
+      openWorldsList(); return true;
+    }
+    if(h === '#/world/new'){ openWorldEditor(null); return true; }
+    if(h.startsWith('#/world/edit/')){ openWorldEditor(h.slice(13)); return true; }
+    if(h.startsWith('#/world/')){ openWorldView(h.slice(8)); return true; }
+    return false;
+  };
+})();
