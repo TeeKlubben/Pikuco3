@@ -465,7 +465,7 @@
   .ch-summary{max-width:560px;margin:0 auto}
   @media(max-width:860px){.ch-wrap{flex-direction:column}.ch-right{width:100%}}
 </style>
-<link rel="stylesheet" href="world.css?v=1">
+<link rel="stylesheet" href="world.css?v=2">
 </head>
 <body>
 
@@ -874,7 +874,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="world.js?v=1"></script>
+<script src="world-map.js?v=2"></script>
+<script src="world.js?v=2"></script>
 <script>
   const SUPABASE_URL = "https://lniuacahjlwcwoyxqntz.supabase.co";
   const SUPABASE_KEY = "sb_publishable_pa1-ktdc8x-P4T3pIJzBMg_jWTnMj9_";
@@ -949,8 +950,8 @@
 
   function route(){
     const h = location.hash;
-    if(window.drawRoute && window.drawRoute(h)) return;
     if(window.worldRoute && window.worldRoute(h)) return;
+    if(window.drawRoute && window.drawRoute(h)) return;
     if(h.startsWith('#/test/')){ openTestPage(h.slice(7)); return; }
     if(h.startsWith('#/result/')){ openStatsPage(h.slice(9)); return; }
     if(h.startsWith('#/user/')){ openProfilePage(h.slice(7)); return; }
