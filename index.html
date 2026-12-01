@@ -145,7 +145,9 @@
   .c-actions{display:flex;gap:14px;margin-top:8px}
   .c-act{background:none;border:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);padding:0}
   .c-act:hover{color:#fff}
-  .c-act.liked{color:#1a9e3f}
+  .c-act.liked{color:#6dff91}
+  .c-act.disliked{color:#ff9a9a}
+  .qe label,.re label,.qe .field label,.re .field label,.qe-head strong,.re-head strong{color:#333}
   .c-children{margin-left:22px;margin-top:10px;border-left:3px solid var(--accent2);padding-left:12px}
   .reply-box{margin-top:8px;display:none}
   .reply-box textarea{width:100%;padding:10px;border:2px solid #e2e2e2;border-radius:10px;font-family:inherit;font-size:14px;min-height:56px;background:#fff;color:var(--ink)}
@@ -483,7 +485,7 @@
   .card .author{max-width:100%;overflow-wrap:anywhere}
   #inTitle,#tkTitle,.history-item h4,.hi-title{overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="world.css?v=4">
+<link rel="stylesheet" href="world.css?v=5">
 </head>
 <body>
 
@@ -522,6 +524,8 @@
   <div class="ach-list" id="achList" style="margin-bottom:32px"></div>
   <h2 style="color:#fff;margin-bottom:16px">Тесты пользователя</h2>
   <div class="grid" id="myTestGrid"></div>
+  <h2 style="color:#fff;margin:32px 0 16px">Миры пользователя</h2>
+  <div class="grid" id="profWorldGrid"></div>
   <div id="historySection" style="display:none;margin-top:40px">
     <h2 style="color:#fff;margin-bottom:16px">Пройденные тесты</h2>
     <div class="history-list" id="historyList"></div>
@@ -896,7 +900,7 @@
 <script src="world-info.js?v=4"></script>
 <script src="world-panel.js?v=4"></script>
 <script src="world-social.js?v=1"></script>
-<script src="world.js?v=4"></script>
+<script src="world.js?v=5"></script>
 <script>
   const SUPABASE_URL = "https://lniuacahjlwcwoyxqntz.supabase.co";
   const SUPABASE_KEY = "sb_publishable_pa1-ktdc8x-P4T3pIJzBMg_jWTnMj9_";
@@ -997,7 +1001,7 @@
 
   // ряды блоков, прокручиваемые вправо (с кнопками ‹ ›)
   function initHScroll(){
-    ['testGrid', 'worldGrid', 'myTestGrid'].forEach(id => {
+    ['testGrid', 'worldGrid', 'myTestGrid', 'profWorldGrid'].forEach(id => {
       const g = document.getElementById(id);
       if(!g || g.dataset.hs) return;
       g.dataset.hs = '1'; g.classList.add('hgrid');
@@ -1066,6 +1070,7 @@
     document.getElementById('historySection').style.display = isMe ? 'block' : 'none';
     if(isMe) loadHistory();
     loadAchievements(userId);
+    if(window.worldProfile) window.worldProfile(userId, isMe);
 
     const grid = document.getElementById('myTestGrid');
     grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Загрузка...</p>';
