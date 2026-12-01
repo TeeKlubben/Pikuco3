@@ -391,8 +391,9 @@
   async function openWorldView(id){
     ensurePages();
     showPage('worldViewPage');
-    const r = await sb.from('worlds').select('id, title, description, preview, published, author_id, width, height, map_path, data, profiles(id, login)').eq('id', id).single();
+    const r = await sb.from('worlds').select('id, title, description, preview, published, author_id, width, height, map_path, data').eq('id', id).single();
     const w = r.data;
+    if(w) await addAuthors([w]);
     if(!w){ goHome(); return; }
     destroyView();
     $('wvCover').src = (w.preview && w.preview.startsWith('http')) ? w.preview : DEFAULT_AVA + encodeURIComponent(w.title);
@@ -437,35 +438,60 @@
   }
   function destroyView(){ if(viewMap){ viewMap.destroy(); viewMap = null; } }
 
+  // авторы отдельным запросом (вложенный select неоднозначен, когда у миров несколько связей с profiles)
+  async function addAuthors(rows){
+    const ids = [...new Set(rows.map(w => w.author_id))];
+    if(!ids.length) return;
+    const pr = await sb.from('profiles').select('id, login').in('id', ids);
+    const m = {}; (pr.data || []).forEach(p => m[p.id] = p);
+    rows.forEach(w => { w.profiles = m[w.author_id] || null; });
+  }
+  function worldCard(w, badge){
+    const card = document.createElement('div');
+    card.className = 'card world-card';
+    const icon = (w.preview && w.preview.startsWith('http')) ? '<img src="' + escapeHtml(w.preview) + '">' : '<span>🗺</span>';
+    const author = w.profiles ? w.profiles.login : 'Неизвестный';
+    card.innerHTML = '<span class="world-badge">' + (badge || 'Мир') + '</span>' +
+      '<div class="test-icon">' + icon + '</div>' +
+      '<h3>' + escapeHtml(w.title) + '</h3>' +
+      (w.description ? '<div class="desc">' + escapeHtml(w.description) + '</div>' : '') +
+      '<div class="author">от ' + escapeHtml(author) + '</div>';
+    card.onclick = () => location.hash = '#/world/' + w.id;
+    card.querySelector('.author').onclick = e => { e.stopPropagation(); location.hash = '#/user/' + w.author_id; };
+    return card;
+  }
+  // миры в профиле
+  window.worldProfile = async function(userId, isMe){
+    const grid = document.getElementById('profWorldGrid');
+    if(!grid) return;
+    grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Загрузка...</p>';
+    let q = sb.from('worlds').select('id, title, description, preview, author_id, published').eq('author_id', userId).order('updated_at', { ascending: false });
+    if(!isMe) q = q.eq('published', true);
+    const { data, error } = await q;
+    grid.innerHTML = '';
+    if(error){ grid.innerHTML = '<p style="color:#ffd0d0">Не удалось загрузить миры: ' + escapeHtml(error.message) + '</p>'; return; }
+    if(!data || !data.length){ grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Пока нет миров.</p>'; return; }
+    await addAuthors(data);
+    data.forEach(w => grid.appendChild(worldCard(w, w.published ? 'Мир' : 'Черновик')));
+  };
+
   // ---------- блок «Миры» на главной ----------
   window.worldHome = async function(){
     const sec = document.getElementById('worldsSection');
     const grid = document.getElementById('worldGrid');
     if(!sec || !grid) return;
     const { data, error } = await sb.from('worlds')
-      .select('id, title, description, preview, author_id, profiles(id, login)')
+      .select('id, title, description, preview, author_id')
       .eq('published', true).order('updated_at', { ascending: false });
+    if(data) await addAuthors(data);
     grid.innerHTML = '';
     if(error || !data || !data.length){
-      sec.style.display = error ? 'none' : 'block';
-      if(!error) grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Пока нет миров. Создайте первый!</p>';
+      sec.style.display = 'block';
+      grid.innerHTML = error ? '<p style="color:#ffd0d0">Не удалось загрузить миры: ' + escapeHtml(error.message) + '</p>' : '<p style="color:rgba(255,255,255,.8)">Пока нет миров. Создайте первый!</p>';
       return;
     }
     sec.style.display = 'block';
-    data.forEach(w => {
-      const card = document.createElement('div');
-      card.className = 'card world-card';
-      const icon = (w.preview && w.preview.startsWith('http')) ? '<img src="' + escapeHtml(w.preview) + '">' : '<span>🗺</span>';
-      const author = w.profiles ? w.profiles.login : 'Неизвестный';
-      card.innerHTML = '<span class="world-badge">Мир</span>' +
-        '<div class="test-icon">' + icon + '</div>' +
-        '<h3>' + escapeHtml(w.title) + '</h3>' +
-        (w.description ? '<div class="desc">' + escapeHtml(w.description) + '</div>' : '') +
-        '<div class="author">от ' + escapeHtml(author) + '</div>';
-      card.onclick = () => location.hash = '#/world/' + w.id;
-      card.querySelector('.author').onclick = e => { e.stopPropagation(); location.hash = '#/user/' + w.author_id; };
-      grid.appendChild(card);
-    });
+    data.forEach(w => grid.appendChild(worldCard(w)));
   };
 
   // ---------- маршруты ----------

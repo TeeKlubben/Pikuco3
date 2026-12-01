@@ -22,9 +22,9 @@
 .w-msg.ok{color:#157a34}
 .w-size-row{display:flex;gap:10px;flex-wrap:wrap}
 .w-size{flex:1;min-width:150px;border:2px solid #e2e2e2;border-radius:12px;padding:12px;cursor:pointer;text-align:center;background:#fff}
-.w-size b{display:block;color:#fff}
-.w-size small{color:var(--muted)}
-.w-size.sel{border-color:var(--red);background:#fff3f4}
+.w-size b{display:block;color:var(--ink)}
+.w-size small{color:#555}
+.w-size.sel{border-color:var(--accent2);background:#e8f3e8}
 .w-size.locked{opacity:.5;cursor:default}
 .w-view-head{display:flex;gap:18px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
 .w-view-head img.w-cover{width:120px;height:120px;border-radius:18px;object-fit:cover;background:#eee;flex-shrink:0}
