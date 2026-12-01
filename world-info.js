@@ -148,13 +148,15 @@
       if(px < 7 && !exp) continue;
       this._text(g, e.name, (a.x + 0.5) * scale + tx, (a.y + 0.5) * scale + ty, px, e.lab.curve || 0, e.lab.angle || 0);
     }
-    const r = exp ? 8 : 6;
+    const f = exp ? 1 : Math.max(0.4, Math.min(1, scale / 1.2));
+    const r = exp ? 8 : Math.max(2.5, 6 * f);
+    const fpx = exp ? 15 : 12 * f;
     this.markers().forEach(m => {
       const sx = (m.x + 0.5) * scale + tx, sy = (m.y + 0.5) * scale + ty;
       this._dot(g, sx, sy, m.type, r);
-      if(m.type === 'cap' && m.title && (scale >= 0.3 || exp)){
+      if(m.type === 'cap' && m.title && (fpx >= 7 || exp)){
         g.save();
-        g.font = '700 ' + (exp ? 15 : 12) + 'px "Segoe UI",Arial,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+        g.font = '700 ' + fpx + 'px "Segoe UI",Arial,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
         g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.92)'; g.fillStyle = '#1f1a1a';
         g.strokeText(m.title, sx + r + 4, sy); g.fillText(m.title, sx + r + 4, sy);
         g.restore();
