@@ -19,12 +19,12 @@
     const holder = document.createElement('div');
     holder.innerHTML =
       '<div id="createTopPage" class="page" style="padding:40px 24px">' +
-        '<h2 style="color:var(--yellow);margin-bottom:24px;text-align:center">Что создаём?</h2>' +
+        '<h2 style="color:#fff;margin-bottom:24px;text-align:center">Что создаём?</h2>' +
         '<div class="kind-grid big-kinds" id="createTopGrid"></div>' +
       '</div>' +
       '<div id="worldsPage" class="page">' +
         '<button class="btn btn-secondary" id="worldsBack" style="margin-bottom:16px">← Назад</button>' +
-        '<h2 style="color:var(--yellow);margin-bottom:20px">Мир: новый или ваши миры</h2>' +
+        '<h2 style="color:#fff;margin-bottom:20px">Мир: новый или ваши миры</h2>' +
         '<div class="kind-grid" id="worldsGrid"></div>' +
       '</div>' +
       '<div id="worldEditPage" class="page">' +
@@ -39,6 +39,7 @@
           '<div class="hint-small" id="weSizeHint" style="margin-top:8px"></div></div>' +
         '<div class="w-box w-mapbox"><h3>Карта</h3><div id="weToolbar" class="wm-toolbar"></div><div class="wm-layout"><div id="weMap" class="wm-main"></div><aside id="weInfo" class="wm-info" hidden></aside></div><div class="w-mapstatus" id="weMapStatus"></div>' +
           '<div class="hint-small">Колесо мыши — масштаб. Пробел + перетаскивание (или средняя кнопка / инструмент «Двигать») — перемещение. Ctrl+Z — назад, Ctrl+X — вперёд.</div></div>' +
+        '<div class="w-box" id="weCollab" style="display:none"></div>' +
         '<div class="w-btns" id="weBtns"></div>' +
         '<div class="w-msg" id="weMsg"></div>' +
       '</div>' +
@@ -53,6 +54,7 @@
           '<button type="button" class="wm-tool wm-vm" data-m="regions"><span>🧩</span><small>Регионы</small></button>' +
           '<span class="wm-sep"></span><button type="button" class="btn btn-secondary wm-btn" id="wvPng">⬇ PNG</button></div>' +
         '<div class="wm-layout"><div id="wvMap" class="wm-main"></div><aside id="wvInfo" class="wm-info" hidden></aside></div><div class="w-mapstatus" id="wvStatus"></div>' +
+        '<div id="wvSocial"></div>' +
       '</div>';
     const footer = document.querySelector('footer');
     while(holder.firstChild) footer.parentNode.insertBefore(holder.firstChild, footer);
@@ -92,10 +94,18 @@
     nw.innerHTML = '<div class="kind-ico">➕</div><h3>Новый мир</h3><p>Начать с чистой карты</p>';
     nw.onclick = () => location.hash = '#/world/new';
     g.appendChild(nw);
-    const { data, error } = await sb.from('worlds')
+    let { data, error } = await sb.from('worlds')
       .select('id, title, description, preview, published, updated_at, author_id')
       .eq('author_id', currentUser.id)
       .order('updated_at', { ascending: false });
+    if(!error){
+      const cr = await sb.from('world_collaborators').select('world_id').eq('user_id', currentUser.id);
+      const ids = (cr.data || []).map(r => r.world_id);
+      if(ids.length){
+        const wr = await sb.from('worlds').select('id, title, description, preview, published, updated_at, author_id').in('id', ids);
+        (wr.data || []).forEach(w => { w.collab = true; data.push(w); });
+      }
+    }
     if(error){
       const p = document.createElement('p');
       p.style.cssText = 'color:#ffd0d0;grid-column:1/-1';
@@ -107,7 +117,7 @@
       const d = document.createElement('div');
       d.className = 'kind-card';
       d.innerHTML = '<div class="kind-ico">🗺</div><h3>' + escapeHtml(w.title || 'Без названия') + '</h3>' +
-        '<p><span class="w-status ' + (w.published ? 'pub' : 'draft') + '" style="margin:0">' + (w.published ? 'Опубликован' : 'Черновик') + '</span></p>';
+        '<p><span class="w-status ' + (w.published ? 'pub' : 'draft') + '" style="margin:0">' + (w.published ? 'Опубликован' : 'Черновик') + '</span>' + (w.collab ? ' <span class="w-status draft" style="margin:0">Соавтор</span>' : '') + '</p>';
       d.onclick = () => location.hash = '#/world/edit/' + w.id;
       g.appendChild(d);
     });
@@ -132,6 +142,8 @@
   }
   function setMsg(t, cls){ const m = $('weMsg'); m.textContent = t || ''; m.className = 'w-msg ' + (cls || ''); }
 
+  function isAuthor(){ return !!(currentUser && W && (!W.saved || W.author_id === currentUser.id)); }
+
   function renderButtons(){
     const box = $('weBtns');
     box.innerHTML = '';
@@ -146,7 +158,7 @@
       add('💾 Сохранить', 'btn-secondary', () => saveWorld(false));
       add('🚀 Опубликовать', 'btn-create', () => saveWorld(true));
     }
-    if(W.saved) add('🗑 Удалить мир', 'btn-secondary', deleteWorld);
+    if(W.saved && isAuthor()) add('🗑 Удалить мир', 'btn-secondary', deleteWorld);
     $('wePageTitle').innerHTML = (W.saved ? 'Редактирование мира' : 'Новый мир') +
       (W.saved ? '<span class="w-status ' + (W.published ? 'pub' : 'draft') + '">' + (W.published ? 'Опубликован' : 'Черновик') + '</span>' : '');
   }
@@ -179,6 +191,9 @@
     if(W.preview){ im.src = W.preview; im.style.display = 'inline-block'; } else im.style.display = 'none';
     renderSizes();
     renderButtons();
+    const cb = $('weCollab');
+    if(W.saved && isAuthor()){ cb.style.display = 'block'; WorldSocial.mountCollab(cb, W.id); }
+    else { cb.style.display = 'none'; cb.innerHTML = ''; }
     mountMap();
   }
 
@@ -387,6 +402,12 @@
     const a = $('wvAuthor'); a.textContent = 'от ' + an; a.onclick = () => location.hash = '#/user/' + w.author_id;
     const eb = $('wvEdit');
     eb.style.display = (currentUser && currentUser.id === w.author_id) ? 'inline-block' : 'none';
+    if(currentUser && currentUser.id !== w.author_id){
+      sb.from('world_collaborators').select('user_id').eq('world_id', w.id).eq('user_id', currentUser.id).then(rc => {
+        if(rc.data && rc.data.length && $('wvEdit')) eb.style.display = 'inline-block';
+      });
+    }
+    WorldSocial.mountView($('wvSocial'), w.id, w.author_id);
     eb.onclick = () => location.hash = '#/world/edit/' + w.id;
     // карта (только просмотр)
     const st = $('wvStatus'); st.textContent = '';
