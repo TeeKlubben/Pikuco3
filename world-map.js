@@ -521,6 +521,7 @@
       if(this._ro) this._ro.disconnect();
       clearTimeout(this._lt);
       if(this.panelDestroy) this.panelDestroy();
+      if(this.listDestroy) this.listDestroy();
       this.host.innerHTML = '';
     }
   }

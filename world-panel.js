@@ -183,6 +183,7 @@
     document.addEventListener('keydown', m._esc);
     m.panelRefresh = () => { if(st.sel) render(); };
     m.panelHide = hide;
+    m.panelSelect = select;
     m.panelDestroy = () => document.removeEventListener('keydown', m._esc);
     box.hidden = true;
   }
