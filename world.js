@@ -49,11 +49,11 @@
           '<p style="margin-top:8px"><span class="world-badge" style="position:static">Мир</span> <span id="wvAuthor" style="cursor:pointer"></span></p>' +
           '<div class="w-btns" style="margin-top:12px"><button class="btn btn-create" id="wvEdit" style="display:none;flex:none">✏️ Редактировать</button></div>' +
         '</div></div>' +
-        '<div class="wm-row" id="wvBar">' +
+        '<div id="wvBox" class="wm-box">' + '<div class="wm-row" id="wvBar">' +
           '<button type="button" class="wm-tool wm-vm on" data-m="countries"><span>🗺</span><small>Страны</small></button>' +
           '<button type="button" class="wm-tool wm-vm" data-m="regions"><span>🧩</span><small>Регионы</small></button>' +
-          '<span class="wm-sep"></span><button type="button" class="btn btn-secondary wm-btn" id="wvPng">⬇ PNG</button></div>' +
-        '<div class="wm-layout"><div id="wvMap" class="wm-main"></div><aside id="wvInfo" class="wm-info" hidden></aside></div><div class="w-mapstatus" id="wvStatus"></div>' +
+          '<span class="wm-sep"></span><button type="button" class="btn btn-secondary wm-btn" id="wvFull" title="На весь экран (Esc — выйти)">⛶</button><button type="button" class="btn btn-secondary wm-btn" id="wvPng">⬇ PNG</button></div>' +
+        '<div class="wm-layout"><div id="wvMap" class="wm-main"></div><aside id="wvInfo" class="wm-info" hidden></aside></div><div class="w-mapstatus" id="wvStatus"></div></div>' +
         '<div id="wvSocial"></div>' +
       '</div>';
     const footer = document.querySelector('footer');
@@ -158,6 +158,7 @@
       add('💾 Сохранить', 'btn-secondary', () => saveWorld(false));
       add('🚀 Опубликовать', 'btn-create', () => saveWorld(true));
     }
+    if(W.map) add('⬇ Скачать PNG', 'btn-secondary', () => downloadPng(W.map, W.title));
     if(W.saved && isAuthor()) add('🗑 Удалить мир', 'btn-secondary', deleteWorld);
     $('wePageTitle').innerHTML = (W.saved ? 'Редактирование мира' : 'Новый мир') +
       (W.saved ? '<span class="w-status ' + (W.published ? 'pub' : 'draft') + '">' + (W.published ? 'Опубликован' : 'Черновик') + '</span>' : '');
@@ -210,6 +211,7 @@
     m.onStatus = t => { $('weMapStatus').textContent = t; };
     $('weInfo').hidden = true;
     WorldPanel.attach(m, $('weInfo'), true);
+    WorldList.attach(m, $('weMap').parentNode);
     buildToolbar(m);
     $('weMapStatus').textContent = '';
     if(W.mapPath){
@@ -222,11 +224,13 @@
         await m.loadBytes(buf);
         m.setMeta(W.meta);
         W.metaDirty = false;
+        m.listRefresh();
         $('weMapStatus').textContent = '';
       } catch(e){
         if(W.map === m) $('weMapStatus').textContent = 'Не удалось загрузить карту: ' + e.message;
       }
     }
+    renderButtons();
     refreshToolbar();
   }
 
@@ -247,7 +251,8 @@
     const box = $('weToolbar');
     box.innerHTML = '';
     tb = { m, tools: {} };
-    const row1 = document.createElement('div'); row1.className = 'wm-row';
+    const bar = document.createElement('div'); bar.className = 'wm-bar';
+    const row1 = document.createElement('div'); row1.className = 'wm-tools';
     TOOLS.forEach(t => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'wm-tool'; b.title = t[3]; b.dataset.tool = t[0];
@@ -259,29 +264,28 @@
       };
       row1.appendChild(b); tb.tools[t[0]] = b;
     });
-    box.appendChild(row1);
-    const row2 = document.createElement('div'); row2.className = 'wm-row';
-    row2.innerHTML =
-      '<div class="wm-ctl">Вид <button type="button" class="wm-vbtn" id="wmVC">Страны</button><button type="button" class="wm-vbtn" id="wmVR">Регионы</button></div>' +
-      '<label class="wm-ctl">Форма <select id="wmShape"><option value="free">Свободно</option><option value="line">Линия</option>' +
-        '<option value="rect">Прямоугольник</option><option value="ellipse">Эллипс</option></select></label>' +
-      '<label class="wm-ctl" id="wmSizeBox">Размер кисти <input type="range" id="wmSize" min="1" max="80" value="8"><b id="wmSizeVal">8</b></label>' +
-      '<div class="wm-ctl" id="wmColorBox"><span id="wmColorLbl">Цвет страны</span> <input type="color" id="wmColor" value="#e63946"><span class="wm-sw" id="wmSw"></span></div>' +
-      '<span class="wm-sep"></span>' +
-      '<button type="button" class="btn btn-secondary wm-btn" id="wmUndo" title="Назад (Ctrl+Z)">↶</button>' +
-      '<button type="button" class="btn btn-secondary wm-btn" id="wmRedo" title="Вперёд (Ctrl+X)">↷</button>' +
-      '<button type="button" class="btn btn-secondary wm-btn" id="wmZoomOut" title="Уменьшить">−</button>' +
-      '<span class="wm-zoom" id="wmZoom">100%</span>' +
-      '<button type="button" class="btn btn-secondary wm-btn" id="wmZoomIn" title="Увеличить">+</button>' +
-      '<button type="button" class="btn btn-secondary wm-btn" id="wmFit" title="Вписать карту в окно">⛶</button>' +
-      '<button type="button" class="btn btn-secondary wm-btn" id="wmPng" title="Скачать карту картинкой PNG">⬇ PNG</button>';
-    box.appendChild(row2);
-    const sw = $('wmSw');
-    SWATCHES.forEach(c => {
-      const d = document.createElement('i'); d.style.background = c; d.title = c;
-      d.onclick = () => { $('wmColor').value = c; m.color = c; };
-      sw.appendChild(d);
-    });
+    bar.appendChild(row1);
+    const ctl = document.createElement('div'); ctl.className = 'wm-ctrls';
+    ctl.innerHTML =
+      '<div class="wm-crow">' +
+        '<div class="wm-ctl">Вид <button type="button" class="wm-vbtn" id="wmVC">Страны</button><button type="button" class="wm-vbtn" id="wmVR">Регионы</button></div>' +
+        '<label class="wm-ctl">Форма <select id="wmShape"><option value="free">Свободно</option><option value="line">Линия</option>' +
+          '<option value="rect">Прямоугольник</option><option value="ellipse">Эллипс</option></select></label>' +
+        '<label class="wm-ctl" id="wmColorBox"><span id="wmColorLbl">Цвет страны</span> <input type="color" id="wmColor" value="#e63946"></label>' +
+      '</div>' +
+      '<div class="wm-crow">' +
+        '<label class="wm-ctl" id="wmSizeBox">Кисть <input type="range" id="wmSize" min="1" max="80" value="8"><b id="wmSizeVal">8</b></label>' +
+        '<span class="wm-sep"></span>' +
+        '<button type="button" class="btn btn-secondary wm-btn" id="wmUndo" title="Назад (Ctrl+Z)">↶</button>' +
+        '<button type="button" class="btn btn-secondary wm-btn" id="wmRedo" title="Вперёд (Ctrl+X)">↷</button>' +
+        '<button type="button" class="btn btn-secondary wm-btn" id="wmZoomOut" title="Уменьшить">−</button>' +
+        '<span class="wm-zoom" id="wmZoom">100%</span>' +
+        '<button type="button" class="btn btn-secondary wm-btn" id="wmZoomIn" title="Увеличить">+</button>' +
+        '<button type="button" class="btn btn-secondary wm-btn" id="wmFit" title="Вписать карту в окно">⤢</button>' +
+        '<button type="button" class="btn btn-secondary wm-btn" id="wmFull" title="На весь экран (Esc — выйти)">⛶</button>' +
+      '</div>';
+    bar.appendChild(ctl);
+    box.appendChild(bar);
     $('wmVC').onclick = () => m.setViewMode('countries');
     $('wmVR').onclick = () => m.setViewMode('regions');
     $('wmShape').onchange = () => { m.shape = $('wmShape').value; };
@@ -292,17 +296,33 @@
     $('wmZoomIn').onclick = () => m.zoomBy(1.4);
     $('wmZoomOut').onclick = () => m.zoomBy(1 / 1.4);
     $('wmFit').onclick = () => m.fit();
-    $('wmPng').onclick = async () => {
-      const blob = await m.toPNG();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = ((W && W.title) || 'мир').replace(/[\\/:*?"<>|]+/g, '_') + '.png';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    };
+    $('wmFull').onclick = () => toggleFs(document.querySelector('#worldEditPage .w-mapbox'));
     m.onZoom = z => { const el = $('wmZoom'); if(el) el.textContent = Math.round(z * 100) + '%'; };
     m.onZoom(m.scale);
   }
+  // полноэкранный режим: карта на весь экран, панель инструментов снизу
+  function toggleFs(box, force){
+    if(!box) return;
+    const on = force != null ? force : !box.classList.contains('wm-fs');
+    box.classList.toggle('wm-fs', on);
+    document.body.classList.toggle('wm-fs-body', on);
+    const m = box.id === 'wvBox' ? viewMap : (W && W.map);
+    if(m) setTimeout(() => m.fit(), 60);
+  }
+  document.addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    const f = document.querySelector('.wm-fs');
+    if(f && !(W && W.map && W.map.pick)) toggleFs(f, false);
+  });
+  async function downloadPng(m, title){
+    const blob = await m.toPNG();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ((title) || 'мир').replace(/[\\/:*?"<>|]+/g, '_') + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
   function refreshToolbar(){
     const m = tb.m; if(!m || !$('wmUndo')) return;
     Object.keys(tb.tools).forEach(k => tb.tools[k].classList.toggle('on', m.tool === k));
@@ -417,14 +437,12 @@
     viewMap = m;
     $('wvInfo').hidden = true;
     WorldPanel.attach(m, $('wvInfo'), false);
+    WorldList.attach(m, $('wvMap').parentNode);
     m.onViewMode = () => { m.panelHide(); document.querySelectorAll('.wm-vm').forEach(b => b.classList.toggle('on', b.dataset.m === m.viewMode)); };
     m.onStatus = t => { st.textContent = t; };
     document.querySelectorAll('.wm-vm').forEach(b => { b.classList.toggle('on', b.dataset.m === 'countries'); b.onclick = () => m.setViewMode(b.dataset.m); });
-    $('wvPng').onclick = async () => {
-      const blob = await m.toPNG(); const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = (w.title || 'мир').replace(/[\\/:*?"<>|]+/g, '_') + '.png';
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    };
+    $('wvPng').onclick = () => downloadPng(m, w.title);
+    $('wvFull').onclick = () => toggleFs($('wvBox'));
     if(!w.map_path){ st.textContent = 'Автор ещё не нарисовал карту.'; return; }
     st.textContent = 'Загружаю карту...';
     try{
@@ -432,7 +450,7 @@
       if(!resp.ok) throw new Error('файл карты не найден (' + resp.status + ')');
       const buf = await resp.arrayBuffer();
       if(viewMap !== m) return;
-      await m.loadBytes(buf); m.setMeta(w.data);
+      await m.loadBytes(buf); m.setMeta(w.data); m.listRefresh();
       st.textContent = '';
     } catch(e){ if(viewMap === m) st.textContent = 'Не удалось загрузить карту: ' + e.message; }
   }

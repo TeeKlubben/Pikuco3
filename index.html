@@ -27,8 +27,8 @@
   .btn-profile:hover{background:#f0f0f0}
   .user-chip{display:flex;align-items:center;gap:8px;background:var(--accent);color:#fff;border-radius:12px;padding:6px 12px;font-weight:700;cursor:pointer}
   .user-chip:hover{background:var(--accent2)}
-  .img-ava{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#fff}
-  .big-img-ava{width:120px;height:120px;border-radius:50%;object-fit:cover;background:#fff;border:4px solid var(--accent2)}
+  .img-ava{width:32px;height:32px;min-width:32px;aspect-ratio:1/1;flex-shrink:0;border-radius:50%;object-fit:cover;background:#fff}
+  .big-img-ava{width:120px;height:120px;min-width:120px;aspect-ratio:1/1;flex-shrink:0;border-radius:50%;object-fit:cover;overflow:hidden;background:#fff;border:4px solid var(--accent2)}
 
   .hero{text-align:center;padding:48px 20px 32px;background:linear-gradient(180deg,#3a3a3a 0%,var(--bg) 100%)}
   .hero h1{font-size:34px;color:var(--white);margin-bottom:10px}
@@ -47,6 +47,8 @@
   .card .author:hover{color:#fff;text-decoration:underline}
   .card-stats-btn{position:absolute;top:8px;right:8px;background:var(--panel);border:2px solid var(--accent2);border-radius:10px;padding:3px 9px;cursor:pointer;font-size:15px;z-index:2}
   .card-stats-btn:hover{background:var(--accent)}
+  .card-stats-btn{color:#fff;display:flex;align-items:center;justify-content:center;line-height:0}
+  .stat-ico{display:block}
 
   /* Профиль */
   #profilePage{padding:40px 24px;max-width:800px;margin:0 auto}
@@ -137,7 +139,7 @@
   .comments-box h3{color:#fff;margin-bottom:12px}
   .comment{background:var(--panel);color:#fff;border-radius:12px;padding:12px;margin-bottom:10px}
   .comment .c-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-  .comment .c-head img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+  .comment .c-head img{width:28px;height:28px;min-width:28px;flex-shrink:0;border-radius:50%;object-fit:cover}
   .comment .c-head b{font-size:14px;color:#fff}
   .comment .c-head span{font-size:12px;color:var(--muted)}
   .comment .c-head .c-del{margin-left:auto}
@@ -484,8 +486,49 @@
   .card .desc{width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .card .author{max-width:100%;overflow-wrap:anywhere}
   #inTitle,#tkTitle,.history-item h4,.hi-title{overflow-wrap:anywhere}
+  /* ===== Шаг Д ===== */
+  .bell-wrap{position:relative;display:inline-block}
+  .bell-btn{position:relative;width:40px;height:40px;border-radius:10px;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+  .bell-btn:hover{background:rgba(255,255,255,.15)}
+  .bell-badge{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#d02d3b;color:#fff;font-size:11px;font-weight:800;align-items:center;justify-content:center}
+  .bell-panel{position:absolute;right:0;top:48px;width:320px;max-height:420px;overflow-y:auto;background:var(--panel);color:#fff;border:2px solid var(--card-border);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.5);z-index:300;text-align:left}
+  .bell-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--card-border)}
+  .bell-head button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;text-decoration:underline;font-family:inherit}
+  .bell-empty{padding:18px;color:var(--muted);text-align:center}
+  .bell-item{padding:10px 14px;border-bottom:1px solid var(--card-border);cursor:pointer;font-size:14px}
+  .bell-item:hover{background:rgba(255,255,255,.08)}
+  .bell-item.new{border-left:4px solid var(--accent2);background:rgba(47,138,47,.15)}
+  .bell-item small{color:var(--muted)}
+  @media(max-width:500px){.bell-panel{position:fixed;left:10px;right:10px;width:auto;top:70px}}
+  .btn-danger{background:#b4232f;color:#fff;border:none;border-radius:12px;font-weight:800;cursor:pointer;font-family:inherit}
+  .btn-danger:hover{background:#d02d3b}
+  .intro-side{width:380px}
+  .intro-side .comments-box{margin-bottom:22px}
+  .sim-title{color:#fff;margin:0 0 12px}
+  .sim-list{display:flex;flex-direction:column;gap:16px}
+  .sim-list .card{width:100%}
+  .sim-list .card .test-icon{height:180px}
+  .sim-list .card h3{font-size:20px}
+  .ts-layout{display:flex;gap:24px;align-items:flex-start}
+  .ts-main{flex:1;min-width:0}
+  .ts-side{width:380px;flex-shrink:0}
+  .ts-side .comments-box{margin-bottom:22px}
+  .ts-mine{background:var(--panel);border:2px solid var(--card-border);border-radius:16px;padding:16px;margin-bottom:18px;color:#fff}
+  .ts-mine h3{margin-bottom:10px;color:#fff}
+  .ts-mine-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .ts-mine-card img{width:64px;height:64px;border-radius:12px;object-fit:cover}
+  .ts-mine-card div{flex:1;min-width:120px}
+  .ts-mine-card b{display:block;font-size:17px;overflow-wrap:anywhere}
+  .ts-mine-card small{color:var(--muted)}
+  #testStatsPage{max-width:1200px}
+  #testStatsPage .page-title{margin-bottom:18px}
+  .all-search{width:100%;max-width:560px;padding:12px 16px;border:2px solid #e2e2e2;border-radius:12px;font-size:16px;font-family:inherit;margin-bottom:22px;background:#fff}
+  .all-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+  .all-card{justify-content:center;border-style:dashed}
+  .all-arrow{font-size:64px;line-height:1;color:var(--accent2);margin-bottom:10px}
+  @media(max-width:900px){.ts-layout{flex-direction:column}.ts-side,.intro-side{width:100%}}
 </style>
-<link rel="stylesheet" href="world.css?v=5">
+<link rel="stylesheet" href="world.css?v=6">
 </head>
 <body>
 
@@ -591,6 +634,7 @@
       </div>
       <button class="btn btn-secondary" id="draftBtn" style="width:100%;margin-bottom:12px;font-size:16px;padding:14px">💾 Сохранить наработку</button>
       <button class="btn btn-create" id="publishBtn" style="font-size:18px;padding:16px;width:100%">Опубликовать тест</button>
+      <button class="btn btn-danger" id="deleteTestBtn" style="display:none;width:100%;margin-top:14px;font-size:16px;padding:14px">Удалить тест</button>
       <div class="msg" id="pubMsg" style="color:#fff"></div>
     </div>
     <div class="editor-right">
@@ -619,15 +663,23 @@
             <div class="intro-tags" id="inTags"></div>
             <button class="btn btn-create intro-start" id="inStart">▶ Начать</button>
             <div class="intro-actions">
-              <button class="btn btn-profile" id="tkStatsBtn">📊 Статистика и комментарии</button>
+              <button class="btn btn-profile" id="tkStatsBtn">Статистика</button>
               <button class="btn btn-create" id="tkEditBtn" style="display:none">✏️ Редактировать</button>
             </div>
           </div>
         </div>
       </div>
       <aside class="intro-side">
-        <h3>Похожие тесты</h3>
-        <div id="similarList"></div>
+        <div class="comments-box">
+          <h3>💬 Комментарии</h3>
+          <div class="comment-form">
+            <textarea id="introCommentText" placeholder="Оставьте комментарий..." maxlength="300"></textarea>
+            <button class="btn btn-create" id="introSendComment">Отправить</button>
+          </div>
+          <div id="introCommentList"></div>
+        </div>
+        <h3 class="sim-title">Похожие тесты</h3>
+        <div class="sim-list" id="similarList"></div>
       </aside>
     </div>
   </div>
@@ -664,9 +716,8 @@
           <p id="qrDesc"></p>
           <div id="qrExtra"></div>
           <div class="result-actions">
-            <button class="btn btn-profile" id="toStatsBtn">📊 Моя статистика</button>
-            <button class="btn btn-settings" id="retryBtn">🔄 Пройти ещё раз</button>
-            <button class="btn btn-settings" onclick="goHome()">На главную</button>
+            <button class="btn btn-profile" id="toStatsBtn">Моя статистика</button>
+            <button class="btn btn-settings" id="retryBtn">Пройти ещё раз</button>
           </div>
         </div>
         <div class="likes-row">
@@ -678,20 +729,39 @@
   </div>
 </div>
 
+<!-- Все тесты -->
+<div id="allTestsPage" class="page">
+  <section class="tests" style="max-width:1300px;margin:0 auto;padding:40px 24px">
+    <h2 class="page-title">Все тесты</h2>
+    <input type="text" id="allSearch" class="all-search" placeholder="Поиск по названию и описанию..." maxlength="60" autocomplete="off">
+    <div class="all-grid" id="allGrid"></div>
+    <button class="btn btn-secondary" id="allMore" style="display:none;margin:20px auto 0">Показать ещё</button>
+  </section>
+</div>
+
 <!-- Статистика теста -->
 <div id="testStatsPage" class="page">
-  <h2 class="page-title" id="tsTitle">Статистика теста</h2>
-  <div class="ts-meta" id="tsMeta"></div>
-  <div id="tsBars"></div>
-  <div class="comments-box" style="margin-top:32px">
-    <h3>💬 Комментарии</h3>
-    <div id="statsCommentList"></div>
-    <div class="comment-form">
-      <textarea id="statsCommentText" placeholder="Оставьте комментарий..." maxlength="300"></textarea>
-      <button class="btn btn-create" id="statsSendComment">Отправить</button>
+  <h2 class="page-title" id="tsTitle">Статистика</h2>
+  <div class="ts-layout">
+    <div class="ts-main">
+      <div class="ts-mine" id="tsMine"></div>
+      <div class="ts-meta" id="tsMeta"></div>
+      <div id="tsBars"></div>
+      <div style="margin-top:20px"><button class="btn btn-profile" id="tsBackBtn">← К тесту</button></div>
     </div>
+    <aside class="ts-side">
+      <div class="comments-box">
+        <h3>💬 Комментарии</h3>
+        <div class="comment-form">
+          <textarea id="statsCommentText" placeholder="Оставьте комментарий..." maxlength="300"></textarea>
+          <button class="btn btn-create" id="statsSendComment">Отправить</button>
+        </div>
+        <div id="statsCommentList"></div>
+      </div>
+      <h3 class="sim-title">Похожие тесты</h3>
+      <div class="sim-list" id="statsSimilar"></div>
+    </aside>
   </div>
-  <div style="margin-top:20px"><button class="btn btn-profile" id="tsBackBtn">← К тесту</button></div>
 </div>
 
 <!-- Статистика прохождения -->
@@ -896,11 +966,13 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="world-map.js?v=4"></script>
-<script src="world-info.js?v=4"></script>
-<script src="world-panel.js?v=4"></script>
+<script src="world-map.js?v=6"></script>
+<script src="world-info.js?v=6"></script>
+<script src="world-panel.js?v=6"></script>
+<script src="world-list.js?v=1"></script>
 <script src="world-social.js?v=1"></script>
-<script src="world.js?v=5"></script>
+<script src="notifs.js?v=1"></script>
+<script src="world.js?v=6"></script>
 <script>
   const SUPABASE_URL = "https://lniuacahjlwcwoyxqntz.supabase.co";
   const SUPABASE_KEY = "sb_publishable_pa1-ktdc8x-P4T3pIJzBMg_jWTnMj9_";
@@ -938,6 +1010,9 @@
     nav.innerHTML = '';
     const navDraw = document.createElement('a');
     navDraw.href = '#/draw'; navDraw.className = 'btn btn-nav'; navDraw.textContent = 'Рисунки';
+    const navTests = document.createElement('a');
+    navTests.href = '#/tests'; navTests.className = 'btn btn-nav'; navTests.textContent = 'Тесты';
+    nav.appendChild(navTests);
     nav.appendChild(navDraw);
     const createBtn = document.createElement('a');
     createBtn.href = '#/create'; createBtn.className = 'btn btn-create'; createBtn.textContent = 'Создать';
@@ -947,6 +1022,7 @@
       else openAuth('Сначала войдите, чтобы создавать тесты!');
     };
     nav.appendChild(createBtn);
+    if(window.renderBell) window.renderBell(nav);
     if(currentUser && currentProfile){
       const chip = document.createElement('div');
       chip.className = 'user-chip';
@@ -967,16 +1043,23 @@
     renderNav();
   }
 
+  let lastAuthUid = undefined;
   sb.auth.onAuthStateChange(async (event, session) => {
-    if(session){ currentUser = session.user; await loadProfile(session.user); }
-    else { currentUser = null; currentProfile = null; renderNav(); }
+    const uid = session ? session.user.id : null;
+    if(session) currentUser = session.user; else { currentUser = null; currentProfile = null; }
+    // возврат на вкладку и обновление токена не должны перезапускать страницу
+    if(uid === lastAuthUid) return;
+    lastAuthUid = uid;
+    if(session) await loadProfile(session.user); else renderNav();
     route();
+    if(window.startNotifs) window.startNotifs();
   });
 
   function route(){
     const h = location.hash;
     if(window.worldRoute && window.worldRoute(h)) return;
     if(window.drawRoute && window.drawRoute(h)) return;
+    if(h === '#/tests'){ openAllTests(); return; }
     if(h.startsWith('#/test/')){ openTestPage(h.slice(7)); return; }
     if(h.startsWith('#/result/')){ openStatsPage(h.slice(9)); return; }
     if(h.startsWith('#/user/')){ openProfilePage(h.slice(7)); return; }
@@ -1026,6 +1109,23 @@
 
   window.addEventListener('hashchange', route);
 
+  // карточка теста (главная, «Все тесты», похожие)
+  function testCard(t){
+    const card = document.createElement('div');
+    card.className = 'card';
+    const icon = (t.avatar && t.avatar.startsWith('http')) ? '<img src="' + escapeHtml(t.avatar) + '">' : '<span>' + (t.avatar || '🦸') + '</span>';
+    const author = t.profiles ? t.profiles.login : 'Неизвестный';
+    card.innerHTML = '<div class="card-stats-btn" title="Статистика"><svg class="stat-ico" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="2" y="11" width="4" height="7" rx="1"/><rect x="8" y="4" width="4" height="14" rx="1"/><rect x="14" y="8" width="4" height="10" rx="1"/></svg></div>' +
+      '<div class="test-icon">' + icon + '</div>' +
+      '<h3>' + escapeHtml(t.title) + '</h3>' +
+      (t.description ? '<div class="desc">' + escapeHtml(t.description) + '</div>' : '') +
+      '<div class="author">от ' + escapeHtml(author) + '</div>';
+    card.onclick = () => location.hash = '#/test/' + t.id;
+    card.querySelector('.card-stats-btn').onclick = e => { e.stopPropagation(); location.hash = '#/stats/' + t.id; };
+    card.querySelector('.author').onclick = e => { e.stopPropagation(); location.hash = '#/user/' + t.author_id; };
+    return card;
+  }
+
   // ================= ГЛАВНАЯ =================
   async function openMainPage(){
     showPage('mainPage');
@@ -1034,27 +1134,44 @@
     grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Загрузка...</p>';
     const { data, error } = await sb.from('tests')
       .select('id, title, description, avatar, author_id, profiles(id, login)')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false }).limit(10);
     grid.innerHTML = '';
     if(error || !data || data.length === 0){
       grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Пока нет тестов. Создайте первый!</p>'; return;
     }
-    data.forEach(t => {
-      const card = document.createElement('div');
-      card.className = 'card';
-      const icon = (t.avatar && t.avatar.startsWith('http')) ? '<img src="' + t.avatar + '">' : '<span>' + (t.avatar || '🦸') + '</span>';
-      const author = t.profiles ? t.profiles.login : 'Неизвестный';
-      card.innerHTML = '<div class="card-stats-btn" id="s' + t.id + '" title="Статистика">📊</div>' +
-        '<div class="test-icon">' + icon + '</div>' +
-        '<h3>' + escapeHtml(t.title) + '</h3>' +
-        (t.description ? '<div class="desc">' + escapeHtml(t.description) + '</div>' : '') +
-        '<div class="author" id="a' + t.id + '">от ' + escapeHtml(author) + '</div>';
-      card.onclick = () => location.hash = '#/test/' + t.id;
-      grid.appendChild(card);
-      document.getElementById('s' + t.id).onclick = e => { e.stopPropagation(); location.hash = '#/stats/' + t.id; };
-      const a = document.getElementById('a' + t.id);
-      if(a) a.onclick = e => { e.stopPropagation(); location.hash = '#/user/' + t.author_id; };
-    });
+    data.forEach(t => grid.appendChild(testCard(t)));
+    const all = document.createElement('div');
+    all.className = 'card all-card';
+    all.innerHTML = '<div class="all-arrow">→</div><h3>Все тесты</h3><div class="desc">Поиск по всем тестам сайта</div>';
+    all.onclick = () => location.hash = '#/tests';
+    grid.appendChild(all);
+  }
+
+  // ================= ВСЕ ТЕСТЫ =================
+  let allQ = '', allPage = 0, allToken = 0;
+  const ALL_PER = 24;
+  async function openAllTests(){
+    showPage('allTestsPage');
+    const inp = gid('allSearch');
+    inp.value = allQ;
+    inp.oninput = () => { clearTimeout(inp._t); inp._t = setTimeout(() => { allQ = inp.value.trim(); loadAllTests(true); }, 300); };
+    loadAllTests(true);
+  }
+  async function loadAllTests(reset){
+    const grid = gid('allGrid'), more = gid('allMore');
+    const tk = ++allToken;
+    if(reset){ allPage = 0; grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Загрузка...</p>'; }
+    more.style.display = 'none';
+    let q = sb.from('tests').select('id, title, description, avatar, author_id, profiles(id, login)').order('created_at', { ascending: false })
+      .range(allPage * ALL_PER, allPage * ALL_PER + ALL_PER - 1);
+    if(allQ){ const e = allQ.replace(/[%,()*]/g, ' '); q = q.or('title.ilike.%' + e + '%,description.ilike.%' + e + '%'); }
+    const { data, error } = await q;
+    if(tk !== allToken) return;
+    if(reset) grid.innerHTML = '';
+    if(error){ grid.innerHTML = '<p style="color:#ffd0d0">Ошибка поиска: ' + escapeHtml(error.message) + '</p>'; return; }
+    if(reset && !data.length){ grid.innerHTML = '<p style="color:rgba(255,255,255,.8)">Ничего не найдено.</p>'; return; }
+    data.forEach(t => grid.appendChild(testCard(t)));
+    if(data.length === ALL_PER){ more.style.display = 'block'; more.onclick = () => { allPage++; loadAllTests(false); }; }
   }
 
   // ================= ПРОФИЛЬ =================
@@ -1082,7 +1199,7 @@
       card.className = 'card';
       const icon = (t.avatar && t.avatar.startsWith('http')) ? '<img src="' + t.avatar + '">' : '<span>' + (t.avatar || '🦸') + '</span>';
       card.innerHTML = (isMe ? '<div class="card-edit-btn" id="pe' + t.id + '" title="Редактировать">✏️</div>' : '') +
-        '<div class="card-stats-btn" id="ps' + t.id + '">📊</div><div class="test-icon">' + icon + '</div><h3>' + escapeHtml(t.title) + '</h3>' +
+        '<div class="card-stats-btn" id="ps' + t.id + '"><svg class="stat-ico" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="2" y="11" width="4" height="7" rx="1"/><rect x="8" y="4" width="4" height="14" rx="1"/><rect x="14" y="8" width="4" height="10" rx="1"/></svg></div><div class="test-icon">' + icon + '</div><h3>' + escapeHtml(t.title) + '</h3>' +
         (t.description ? '<div class="desc">' + escapeHtml(t.description) + '</div>' : '');
       card.onclick = () => location.hash = '#/test/' + t.id;
       grid.appendChild(card);
@@ -1717,6 +1834,7 @@
     gid('edPageTitle').textContent = (editTestId ? 'Редактирование: ' : 'Создание: ') + (KINDS[edKind] ? KINDS[edKind].name : 'тест');
     gid('publishBtn').textContent = editTestId ? 'Сохранить изменения' : 'Опубликовать тест';
     gid('draftBtn').style.display = editTestId ? 'none' : 'block';
+    gid('deleteTestBtn').style.display = editTestId ? 'block' : 'none';
   }
 
   function applyDraftData(d){
@@ -2307,6 +2425,16 @@
     }
   };
 
+  gid('deleteTestBtn').onclick = async () => {
+    if(!editTestId) return;
+    if(!confirm('Вы точно хотите удалить этот тест ?')) return;
+    const b = gid('deleteTestBtn'); b.disabled = true; b.textContent = 'Удаляю...';
+    const { error } = await sb.rpc('delete_test', { p_id: editTestId });
+    b.disabled = false; b.textContent = 'Удалить тест';
+    if(error){ alert('Не получилось удалить: ' + error.message + (/delete_test|function/i.test(error.message) ? ' — выполните stage7.sql в Supabase' : '')); return; }
+    testEditorKey = null; location.hash = '#/user/' + currentUser.id;
+  };
+
   gid('publishBtn').onclick = async () => {
     const m = gid('pubMsg');
     m.className = 'msg';
@@ -2453,7 +2581,8 @@
     const startBtn = gid('inStart');
     startBtn.disabled = !ready;
     startBtn.textContent = ready ? '▶ Начать' : 'Тест ещё не готов';
-    loadSimilar(test);
+    loadSimilar(test, 'similarList');
+    loadCommentsFor(test.id, 'introCommentList');
 
     if(!ready){ gid('testIntro').style.display = 'block'; return; }
     tkQuestions = questions; tkResults = results;
@@ -2470,23 +2599,20 @@
   }
 
 
-  async function loadSimilar(test){
-    const box = gid('similarList');
+  const simTok = {};
+  async function loadSimilar(test, boxId){
+    boxId = boxId || 'similarList';
+    const box = gid(boxId);
+    const tk = simTok[boxId] = (simTok[boxId] || 0) + 1;
     const tags = test.tags || [];
-    if(!tags.length){ box.innerHTML = '<p>У этого теста нет жанров и тегов.</p>'; return; }
     box.innerHTML = '<p>Загрузка...</p>';
-    const { data } = await sb.from('tests').select('id, title, avatar, profiles(login)').overlaps('tags', tags).neq('id', test.id).order('created_at', { ascending: false }).limit(8);
-    if(!tkTest || tkTest.id !== test.id) return;
+    let q = sb.from('tests').select('id, title, description, avatar, author_id, profiles(id, login)').neq('id', test.id).order('created_at', { ascending: false }).limit(6);
+    if(tags.length) q = q.overlaps('tags', tags);
+    const { data } = await q;
+    if(simTok[boxId] !== tk) return;
     box.innerHTML = '';
     if(!data || !data.length){ box.innerHTML = '<p>Похожих тестов пока нет.</p>'; return; }
-    data.forEach(t => {
-      const div = document.createElement('div');
-      div.className = 'sim-item';
-      const img = (t.avatar && t.avatar.startsWith('http')) ? t.avatar : DEFAULT_AVA + encodeURIComponent(t.title);
-      div.innerHTML = '<img src="' + escapeHtml(img) + '"><div><b>' + escapeHtml(t.title) + '</b><small>от ' + escapeHtml(t.profiles ? t.profiles.login : '???') + '</small></div>';
-      div.onclick = () => location.hash = '#/test/' + t.id;
-      box.appendChild(div);
-    });
+    data.forEach(t => box.appendChild(testCard(t)));
   }
 
   // ===================================================================
@@ -3124,6 +3250,7 @@
   }
   async function setCommentVote(cid, v, mine){
     if(!currentUser){ openAuth('Войдите, чтобы оценивать комментарии'); return; }
+    if(ownComments[cid]) return;
     await sb.from('comment_likes').delete().eq('comment_id', cid).eq('user_id', currentUser.id);
     if(mine !== v){
       const { error } = await sb.from('comment_likes').insert({ comment_id: cid, user_id: currentUser.id, value: v });
@@ -3134,7 +3261,9 @@
     }
     loadComments();
   }
+  const ownComments = {};
   function commentEl(c, allChildren){
+    if(currentUser && c.user_id === currentUser.id) ownComments[c.id] = true;
     const div = document.createElement('div');
     div.className = 'comment';
     const lk = commentVotes[c.id] || { up: 0, down: 0, mine: 0 };
@@ -3157,8 +3286,12 @@
       await sb.from('test_comments').delete().eq('id', c.id);
       loadComments();
     };
-    div.querySelector('.c-like').onclick = () => setCommentVote(c.id, 1, lk.mine);
-    div.querySelector('.c-dislike').onclick = () => setCommentVote(c.id, -1, lk.mine);
+    if(ownComments[c.id]){
+      ['.c-like', '.c-dislike'].forEach(q => { const b = div.querySelector(q); b.disabled = true; b.title = 'Нельзя оценивать свои комментарии'; b.style.opacity = '.55'; b.style.cursor = 'default'; });
+    } else {
+      div.querySelector('.c-like').onclick = () => setCommentVote(c.id, 1, lk.mine);
+      div.querySelector('.c-dislike').onclick = () => setCommentVote(c.id, -1, lk.mine);
+    }
     const replyBox = div.querySelector('.reply-box');
     div.querySelector('.c-reply').onclick = () => {
       if(!currentUser){ openAuth('Войдите, чтобы отвечать'); return; }
@@ -3187,15 +3320,29 @@
   }
   gid('sendCommentBtn').onclick = () => postComment('commentText');
   gid('statsSendComment').onclick = () => postComment('statsCommentText');
+  gid('introSendComment').onclick = () => postComment('introCommentText');
 
   // ================= СТАТИСТИКА ТЕСТА =================
   async function openTestStats(id){
     showPage('testStatsPage');
-    const { data: test } = await sb.from('tests').select('id, title').eq('id', id).single();
+    let tr = await sb.from('tests').select('id, title, tags').eq('id', id).single();
+    if(tr.error) tr = await sb.from('tests').select('id, title').eq('id', id).single();
+    const test = tr.data;
     if(!test){ goHome(); return; }
-    document.getElementById('tsTitle').textContent = '📊 ' + test.title;
+    loadSimilar(test, 'statsSimilar');
+    document.getElementById('tsTitle').textContent = 'Статистика: ' + test.title;
     document.getElementById('tsBackBtn').onclick = () => location.hash = '#/test/' + id;
     loadCommentsFor(id, 'statsCommentList');
+    const mine = document.getElementById('tsMine');
+    mine.innerHTML = '';
+    if(currentUser){
+      const mr = await sb.from('user_history').select('id, created_at, test_results(title, image_url, description)').eq('test_id', id).eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(1);
+      const m = mr.data && mr.data[0];
+      if(m && m.test_results){
+        const img = (m.test_results.image_url && m.test_results.image_url.startsWith('http')) ? m.test_results.image_url : DEFAULT_AVA + encodeURIComponent(m.test_results.title);
+        mine.innerHTML = '<h3>Мои результаты</h3><div class="ts-mine-card"><img src="' + escapeHtml(img) + '"><div><b>' + escapeHtml(m.test_results.title) + '</b><small>' + fmtDate(m.created_at) + '</small></div><a class="btn btn-profile" href="#/result/' + m.id + '">Подробнее</a></div>';
+      } else mine.innerHTML = '<h3>Мои результаты</h3><p>Вы ещё не проходили этот тест.</p>';
+    } else mine.innerHTML = '<h3>Мои результаты</h3><p>Войдите, чтобы видеть свои результаты.</p>';
 
     const { data: results } = await sb.from('test_results').select('*').eq('test_id', id).order('min_points', { ascending: true });
     const { data: hist } = await sb.from('user_history').select('result_id').eq('test_id', id);
