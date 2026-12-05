@@ -277,6 +277,16 @@
       const pct = Math.round(tail / Math.max(1, this._landCount()) * 100);
       this._status('Залито ' + tail + ' клеток (' + pct + '% суши).' + (!region && pct > 60 && this._hasBorders() ? ' Если это слишком много — граница где-то не замкнута.' : ''));
     }
+    // заменить рисунок целиком: mask[i] = 1 суша, 0 вода (страны, границы и регионы стираются; отмена работает)
+    importTerrain(mask){
+      this._begin();
+      const ter = this.ter, brd = this.brd, cty = this.cty, reg = this.reg;
+      for(let i = 0; i < this.N; i++){
+        if(ter[i] !== mask[i] || brd[i] || cty[i] || reg[i]){ this._record(i); ter[i] = mask[i]; brd[i] = 0; cty[i] = 0; reg[i] = 0; }
+      }
+      this.fullRender();
+      this.dr = null; this._commit(); this._metaTouched();
+    }
     _landCount(){ let n = 0; for(let i = 0; i < this.N; i++) n += this.ter[i]; return n; }
     _hasBorders(){ for(let i = 0; i < this.N; i++) if(this.brd[i] === 1) return true; return false; }
     _status(t){ if(this.onStatus) this.onStatus(t); }

@@ -283,6 +283,7 @@
         '<button type="button" class="btn btn-secondary wm-btn" id="wmZoomIn" title="Увеличить">+</button>' +
         '<button type="button" class="btn btn-secondary wm-btn" id="wmFit" title="Вписать карту в окно">⤢</button>' +
         '<button type="button" class="btn btn-secondary wm-btn" id="wmFull" title="На весь экран (Esc — выйти)">⛶</button>' +
+        '<button type="button" class="btn btn-secondary wm-btn" id="wmTpl" title="Готовые карты и загрузка своей картинки">🗺 Шаблоны</button>' +
       '</div>';
     bar.appendChild(ctl);
     box.appendChild(bar);
@@ -297,6 +298,7 @@
     $('wmZoomOut').onclick = () => m.zoomBy(1 / 1.4);
     $('wmFit').onclick = () => m.fit();
     $('wmFull').onclick = () => toggleFs(document.querySelector('#worldEditPage .w-mapbox'));
+    $('wmTpl').onclick = () => openTemplates(m);
     m.onZoom = z => { const el = $('wmZoom'); if(el) el.textContent = Math.round(z * 100) + '%'; };
     m.onZoom(m.scale);
   }
@@ -321,6 +323,76 @@
     a.download = ((title) || 'мир').replace(/[\\/:*?"<>|]+/g, '_') + '.png';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  // ---------- шаблоны и загрузка своей картинки ----------
+  const LAND_RGB = [0xd8, 0xc9, 0x8f], WATER_RGB = [0x3f, 0x7f, 0xc1];
+  const TEMPLATES = [
+    { name: 'Карта мира', hint: 'Реальный мир, лучше на размере «Большая» (3000 × 1800)', file: 'templates/world.png', thumb: 'templates/world-thumb.png', ratio: 3000 / 1800 }
+  ];
+  function modal(html){
+    const bg = document.createElement('div'); bg.className = 'wm-modal-bg';
+    bg.innerHTML = '<div class="wm-modal">' + html + '</div>';
+    bg.onclick = e => { if(e.target === bg) bg.remove(); };
+    document.body.appendChild(bg);
+    return bg;
+  }
+  function openTemplates(m){
+    const bg = modal('<h3>Шаблоны карт</h3><div class="wm-tpls" id="wmTplList"></div><p class="wm-tpl-note">Рисунок на карте будет заменён. Это можно отменить кнопкой «Назад».</p><div class="w-btns"><button type="button" class="btn btn-secondary" id="wmTplClose">Закрыть</button></div>');
+    const list = bg.querySelector('#wmTplList');
+    TEMPLATES.forEach(t => {
+      const c = document.createElement('div'); c.className = 'wm-tpl';
+      c.innerHTML = '<img src="' + t.thumb + '" alt=""><b>' + t.name + '</b><small>' + t.hint + '</small>';
+      c.onclick = () => applyImage(m, t.file, t.ratio, bg);
+      list.appendChild(c);
+    });
+    const own = document.createElement('div'); own.className = 'wm-tpl wm-tpl-own';
+    own.innerHTML = '<span>＋</span><b>Добавить свою</b><small>Своя картинка суши и воды</small>';
+    own.onclick = () => openOwn(m, bg);
+    list.appendChild(own);
+    bg.querySelector('#wmTplClose').onclick = () => bg.remove();
+  }
+  function openOwn(m, parent){
+    const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+    const bg = modal('<h3>Своя картинка</h3>' +
+      '<p>Картинка должна быть раскрашена <b>строго в два цвета</b>, иначе карта может получиться кривой:</p>' +
+      '<div class="wm-cols"><div><i style="background:' + hex(LAND_RGB) + '"></i><b>Суша</b> <code>' + hex(LAND_RGB) + '</code></div>' +
+      '<div><i style="background:' + hex(WATER_RGB) + '"></i><b>Вода</b> <code>' + hex(WATER_RGB) + '</code></div></div>' +
+      '<p class="wm-tpl-note">Без градиентов, подписей и линий границ. Страны потом рисуются на карте самим инструментом. Картинка растянется на всю карту, поэтому лучше брать то же соотношение сторон, что у выбранного размера карты. Рисунок на карте будет заменён (можно отменить кнопкой «Назад»).</p>' +
+      '<div class="w-btns"><label class="btn btn-create" style="text-align:center;cursor:pointer">Выбрать картинку<input type="file" accept="image/*" style="display:none" id="wmOwnFile"></label><button type="button" class="btn btn-secondary" id="wmOwnCancel">Отмена</button></div>' +
+      '<div class="w-msg" id="wmOwnMsg"></div>');
+    bg.querySelector('#wmOwnCancel').onclick = () => bg.remove();
+    bg.querySelector('#wmOwnFile').onchange = ev => {
+      const f = ev.target.files[0]; if(!f) return;
+      applyImage(m, URL.createObjectURL(f), 0, bg, parent);
+    };
+  }
+  async function applyImage(m, src, ratio, bg, parent){
+    const say = t => { const e = bg.querySelector('#wmOwnMsg'); if(e) e.textContent = t; else m._status(t); };
+    say('Загружаю картинку...');
+    try{
+      const img = new Image();
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Не удалось открыть картинку')); img.src = src; });
+      const r = img.naturalWidth / img.naturalHeight, mr = m.w / m.h;
+      if(Math.abs(r / mr - 1) > 0.06 && !confirm('Пропорции картинки (' + r.toFixed(2) + ') отличаются от пропорций карты (' + mr.toFixed(2) + '). Картинка будет растянута. Продолжить?')){ say(''); return; }
+      const cv = document.createElement('canvas'); cv.width = m.w; cv.height = m.h;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.imageSmoothingEnabled = true; cx.drawImage(img, 0, 0, m.w, m.h);
+      const d = cx.getImageData(0, 0, m.w, m.h).data;
+      const mask = new Uint8Array(m.N);
+      const [lr, lg, lb] = LAND_RGB, [wr, wg, wb] = WATER_RGB;
+      let land = 0;
+      for(let i = 0, p = 0; i < m.N; i++, p += 4){
+        const dl = (d[p] - lr) ** 2 + (d[p + 1] - lg) ** 2 + (d[p + 2] - lb) ** 2;
+        const dw = (d[p] - wr) ** 2 + (d[p + 1] - wg) ** 2 + (d[p + 2] - wb) ** 2;
+        if(dl < dw){ mask[i] = 1; land++; }
+      }
+      if(src.startsWith('blob:')) URL.revokeObjectURL(src);
+      bg.remove(); if(parent) parent.remove();
+      m.importTerrain(mask);
+      m.fit();
+      m._status('Картинка загружена: суши ' + Math.round(land / m.N * 100) + '%. Теперь рисуйте страны и границы.');
+    } catch(e){ say('Ошибка: ' + (e.message || e)); }
   }
 
   function refreshToolbar(){
