@@ -161,3 +161,20 @@
 .wm-fs .wm-info{max-height:calc(100vh - 190px)}
 body.wm-fs-body{overflow:hidden}
 @media(max-width:700px){.wm-list{width:150px}.wm-layout.has-info .wm-list{display:none}}
+
+/* ===== шаблоны карт ===== */
+.wm-modal-bg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}
+.wm-modal{background:var(--panel);color:#fff;border:2px solid var(--card-border);border-radius:18px;padding:22px;max-width:620px;width:100%;max-height:90vh;overflow:auto}
+.wm-modal h3{color:#fff;margin-bottom:12px}
+.wm-modal p{margin-bottom:10px}
+.wm-tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:12px}
+.wm-tpl{background:rgba(0,0,0,.2);border:2px solid var(--card-border);border-radius:14px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:4px;text-align:center}
+.wm-tpl:hover{border-color:var(--accent2)}
+.wm-tpl img{width:100%;border-radius:8px;display:block}
+.wm-tpl small,.wm-tpl-note{color:var(--muted);font-size:13px}
+.wm-tpl-own{justify-content:center;align-items:center;border-style:dashed;min-height:140px}
+.wm-tpl-own span{font-size:42px;line-height:1;color:var(--accent2)}
+.wm-cols{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
+.wm-cols>div{display:flex;align-items:center;gap:8px}
+.wm-cols i{width:28px;height:28px;border-radius:6px;border:2px solid #fff;display:inline-block}
+.wm-cols code{background:rgba(0,0,0,.35);padding:2px 8px;border-radius:6px}
