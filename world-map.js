@@ -130,7 +130,7 @@
       if(ch){ this.u32[i] = this.colorOf(i); this.dr = this._grow(this.dr, x, y); }
       return ch;
     }
-    _radius(tool){ return tool === 'border1' ? 1 : tool === 'border2' ? 0 : this.size; }
+    _radius(tool){ return (tool === 'border1' || tool === 'border2') ? 0 : this.size; }
     _stamp(cx, cy, r, tool){
       const rr = r * r + r;
       for(let dy = -r; dy <= r; dy++){
@@ -140,6 +140,22 @@
       }
     }
     _line(x0, y0, x1, y1, r, tool){
+      if(r === 0){
+        // тонкая линия в одну клетку, но без «дыр» по диагонали (иначе ведро протекает)
+        let x = x0, y = y0; const sx = x1 > x0 ? 1 : -1, sy = y1 > y0 ? 1 : -1;
+        const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+        let err = dx - dy;
+        this._op(tool, x, y);
+        while(x !== x1 || y !== y1){
+          const e2 = 2 * err;
+          let mx = false, my = false;
+          if(e2 > -dy){ err -= dy; x += sx; mx = true; }
+          if(e2 < dx){ err += dx; y += sy; my = true; }
+          if(mx && my) this._op(tool, x - sx, y);
+          this._op(tool, x, y);
+        }
+        return;
+      }
       const dx = x1 - x0, dy = y1 - y0, dist = Math.hypot(dx, dy);
       const step = Math.max(1, Math.floor(r / 2));
       const n = Math.max(1, Math.ceil(dist / step));
